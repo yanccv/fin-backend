@@ -104,10 +104,27 @@ func (h *Handlers) DeleteCategory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListSubcategories(w http.ResponseWriter, r *http.Request) {
-	subs, err := h.repos.Subcategoria.ListActive()
+	var req struct {
+		IDCategoria int `json:"idcategoria"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		respondError(w, http.StatusBadRequest, "formato inválido")
+		return
+	}
+
+	var subs []model.Subcategoria
+	var err error
+	if req.IDCategoria > 0 {
+		subs, err = h.repos.Subcategoria.FindByCategoria(req.IDCategoria)
+	} else {
+		subs, err = h.repos.Subcategoria.ListActive()
+	}
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar subcategorías")
 		return
+	}
+	if subs == nil {
+		subs = []model.Subcategoria{}
 	}
 	respondSuccess(w, subs)
 }
