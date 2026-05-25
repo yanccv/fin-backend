@@ -30,6 +30,7 @@ CREATE TABLE usuarios (
     lconexion DATETIME NULL,
     estatus INT DEFAULT 1,
     foto VARCHAR(500) DEFAULT '',
+    soy VARCHAR(255) DEFAULT '',
     idciudad INT NULL,
     idprofesion INT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -74,11 +75,14 @@ CREATE TABLE ppublicidad (
 
 CREATE TABLE menu (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    nombre VARCHAR(255) NOT NULL,
-    icono VARCHAR(255) DEFAULT '',
+    caption VARCHAR(255) NOT NULL,
+    icono VARCHAR(60) DEFAULT '',
     link VARCHAR(500) DEFAULT '',
-    idpadre INT NULL,
-    orden INT DEFAULT 0,
+    target VARCHAR(15) DEFAULT '',
+    permisos JSON,
+    padre INT NULL,
+    ordenm INT DEFAULT 0,
+    ordensm INT DEFAULT 0,
     estatus INT DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -94,6 +98,22 @@ CREATE TABLE dtusuarios (
     idusuario INT NOT NULL,
     idperfil INT NOT NULL,
     estatus INT DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE uperfiles (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    idperfil INT NOT NULL,
+    idmenu INT NOT NULL,
+    permisos JSON NOT NULL,
+    estatus INT DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE musuarios (
+    idusuario INT NOT NULL,
+    iduperfiles INT NOT NULL,
+    permisos JSON NOT NULL,
+    estatus INT DEFAULT 1,
+    PRIMARY KEY (idusuario, iduperfiles)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE rsociales (
@@ -120,7 +140,11 @@ CREATE TABLE entes (
     tipo VARCHAR(50) DEFAULT '',
     rif VARCHAR(50) DEFAULT '',
     decreto VARCHAR(255) DEFAULT '',
-    direccion TEXT
+    direccion TEXT,
+    telefono VARCHAR(25) DEFAULT '',
+    impuestoid INT DEFAULT 0,
+    idusuario INT NOT NULL,
+    idpais INT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE impuestos (
@@ -133,10 +157,11 @@ CREATE TABLE impuestos (
 CREATE TABLE formacion (
     id INT AUTO_INCREMENT PRIMARY KEY,
     idusuario INT NOT NULL,
+    iniperiodo DATETIME NULL,
+    finperiodo DATETIME NULL,
+    institucion VARCHAR(255) NOT NULL DEFAULT '',
     titulo VARCHAR(255) NOT NULL,
-    institucion VARCHAR(255) DEFAULT '',
-    iniperiodo VARCHAR(20) DEFAULT '',
-    finperiodo VARCHAR(20) DEFAULT '',
+    tipo VARCHAR(10) DEFAULT '',
     estatus INT DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -146,8 +171,8 @@ CREATE TABLE experiencia (
     empresa VARCHAR(255) NOT NULL,
     experiencia TEXT,
     ubicacion VARCHAR(255) DEFAULT '',
-    iniperiodo VARCHAR(20) DEFAULT '',
-    finperiodo VARCHAR(20) DEFAULT '',
+    iniperiodo DATETIME NULL,
+    finperiodo DATETIME NULL,
     estatus INT DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 `
@@ -169,7 +194,7 @@ func mustDB(t *testing.T) *sqlx.DB {
 		_ = mysqlContainer.Terminate(ctx)
 	})
 
-	connStr, err := mysqlContainer.ConnectionString(ctx, "charset=utf8mb4&parseTime=true&loc=Local")
+	connStr, err := mysqlContainer.ConnectionString(ctx, "charset=utf8mb4&parseTime=true&loc=Local&multiStatements=true")
 	require.NoError(t, err)
 
 	db, err := sqlx.Connect("mysql", connStr)

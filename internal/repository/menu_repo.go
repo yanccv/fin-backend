@@ -53,8 +53,8 @@ func (r *MenuRepository) FindByID(id int) (*model.Menu, error) {
 
 func (r *MenuRepository) Create(m *model.Menu) (int64, error) {
 	result, err := r.db.Exec(
-		"INSERT INTO menu (nombre, icono, link, idpadre, orden, estatus) VALUES (?, ?, ?, ?, ?, ?)",
-		m.Nombre, m.Icono, m.Link, m.IDPadre, m.Orden, m.Estatus)
+		"INSERT INTO menu (caption, icono, link, target, permisos, ordenm, ordensm, padre, estatus) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		m.Nombre, m.Icono, m.Link, "", "[]", m.Orden, 0, m.IDPadre, m.Estatus)
 	if err != nil {
 		return 0, err
 	}
@@ -63,8 +63,8 @@ func (r *MenuRepository) Create(m *model.Menu) (int64, error) {
 
 func (r *MenuRepository) Update(m *model.Menu) error {
 	_, err := r.db.Exec(
-		"UPDATE menu SET nombre=?, icono=?, link=?, idpadre=?, orden=?, estatus=? WHERE id=?",
-		m.Nombre, m.Icono, m.Link, m.IDPadre, m.Orden, m.Estatus, m.ID)
+		"UPDATE menu SET caption=?, icono=?, link=?, ordenm=?, padre=?, estatus=? WHERE id=?",
+		m.Nombre, m.Icono, m.Link, m.Orden, m.IDPadre, m.Estatus, m.ID)
 	return err
 }
 
@@ -74,7 +74,7 @@ func (r *MenuRepository) Delete(id int) error {
 }
 
 func (r *MenuRepository) Reorder(id, newOrder int) error {
-	_, err := r.db.Exec("UPDATE menu SET orden = ? WHERE id = ?", newOrder, id)
+	_, err := r.db.Exec("UPDATE menu SET ordenm = ? WHERE id = ?", newOrder, id)
 	return err
 }
 
