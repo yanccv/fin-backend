@@ -1,0 +1,17 @@
+# Binaries
+bin/
+api
+api.exe
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Env
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db

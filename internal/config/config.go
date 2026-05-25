@@ -1,0 +1,126 @@
+package config
+
+import (
+	"log/slog"
+	"os"
+	"strconv"
+	"time"
+)
+
+type Config struct {
+	Port         string
+	LogLevel     slog.Level
+	ReadTimeout  time.Duration
+	WriteTimeout time.Duration
+
+	DBFin     DBConfig
+	DBChamilo DBConfig
+
+	JWTSecret string
+	JWTExpiry time.Duration
+
+	RateLimitRPS int
+
+	PayPalClientID string
+	PayPalSecret   string
+	PayPalMode     string
+
+	CaptchaSecret string
+	CaptchaURL    string
+
+	SMTPHost     string
+	SMTPPort     int
+	SMTPUser     string
+	SMTPPassword string
+	SMTPFrom     string
+
+	AllowedOrigins []string
+
+	FileUploadPath string
+}
+
+type DBConfig struct {
+	Host     string
+	Port     string
+	User     string
+	Password string
+	DBName   string
+}
+
+func Load() *Config {
+	return &Config{
+		Port:        getEnv("PORT", "8080"),
+		LogLevel:    parseLogLevel(getEnv("LOG_LEVEL", "info")),
+		ReadTimeout: time.Duration(getEnvInt("READ_TIMEOUT_SECONDS", 30)) * time.Second,
+
+		DBFin: DBConfig{
+			Host:     getEnv("DB_FIN_HOST", "fin-db"),
+			Port:     getEnv("DB_FIN_PORT", "3306"),
+			User:     getEnv("DB_FIN_USER", "root"),
+			Password: getEnv("DB_FIN_PASSWORD", ""),
+			DBName:   getEnv("DB_FIN_NAME", "fin"),
+		},
+		DBChamilo: DBConfig{
+			Host:     getEnv("DB_CHAMILO_HOST", "fin-db"),
+			Port:     getEnv("DB_CHAMILO_PORT", "3306"),
+			User:     getEnv("DB_CHAMILO_USER", "root"),
+			Password: getEnv("DB_CHAMILO_PASSWORD", ""),
+			DBName:   getEnv("DB_CHAMILO_NAME", "fondoint_chamilo"),
+		},
+
+		JWTSecret: getEnv("JWT_SECRET", "keydelhash"),
+		JWTExpiry: 10 * time.Hour,
+
+		RateLimitRPS: getEnvInt("RATE_LIMIT_RPS", 30),
+
+		PayPalClientID: getEnv("PAYPAL_CLIENT_ID", ""),
+		PayPalSecret:   getEnv("PAYPAL_SECRET", ""),
+		PayPalMode:     getEnv("PAYPAL_MODE", "live"),
+
+		CaptchaSecret: getEnv("CAPTCHA_SECRET", ""),
+		CaptchaURL:    "https://www.google.com/recaptcha/api/siteverify",
+
+		SMTPHost:     getEnv("SMTP_HOST", "mail.fondointeractivodenegocios.com"),
+		SMTPPort:     getEnvInt("SMTP_PORT", 581),
+		SMTPUser:     getEnv("SMTP_USER", ""),
+		SMTPPassword: getEnv("SMTP_PASSWORD", ""),
+		SMTPFrom:     getEnv("SMTP_FROM", ""),
+
+		AllowedOrigins: []string{
+			"http://localhost:4200",
+			"https://fondointeractivodenegocios.com",
+			"http://backend.finplusca.local",
+		},
+
+		FileUploadPath: getEnv("FILE_UPLOAD_PATH", "/var/www/files"),
+	}
+}
+
+func getEnv(key, fallback string) string {
+	if val := os.Getenv(key); val != "" {
+		return val
+	}
+	return fallback
+}
+
+func getEnvInt(key string, fallback int) int {
+	if val := os.Getenv(key); val != "" {
+		if i, err := strconv.Atoi(val); err == nil {
+			return i
+		}
+	}
+	return fallback
+}
+
+func parseLogLevel(level string) slog.Level {
+	switch level {
+	case "debug":
+		return slog.LevelDebug
+	case "warn":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
+	}
+}
