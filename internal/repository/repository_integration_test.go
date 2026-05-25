@@ -156,24 +156,27 @@ CREATE TABLE impuestos (
 
 CREATE TABLE formacion (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    idusuario INT NOT NULL,
-    iniperiodo DATETIME NULL,
-    finperiodo DATETIME NULL,
-    institucion VARCHAR(255) NOT NULL DEFAULT '',
-    titulo VARCHAR(255) NOT NULL,
-    tipo VARCHAR(10) DEFAULT '',
-    estatus INT DEFAULT 1
+    idusuario INT NULL,
+    iniperiodo VARCHAR(7) DEFAULT '',
+    finperiodo VARCHAR(7) DEFAULT '',
+    institucion VARCHAR(100) NOT NULL DEFAULT '',
+    titulo VARCHAR(100) NOT NULL,
+    tipo SET('E','O') DEFAULT 'E',
+    orden TINYINT DEFAULT 0,
+    estatus TINYINT DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE experiencia (
+CREATE TABLE uexperiencia (
     id INT AUTO_INCREMENT PRIMARY KEY,
     idusuario INT NOT NULL,
-    empresa VARCHAR(255) NOT NULL,
-    experiencia TEXT,
-    ubicacion VARCHAR(255) DEFAULT '',
-    iniperiodo DATETIME NULL,
-    finperiodo DATETIME NULL,
-    estatus INT DEFAULT 1
+    imagen VARCHAR(150) DEFAULT '',
+    iniperiodo VARCHAR(7) DEFAULT '',
+    finperiodo VARCHAR(7) DEFAULT '',
+    empresa VARCHAR(100) NOT NULL,
+    ubicacion VARCHAR(100) DEFAULT '',
+    experiencia VARCHAR(100) DEFAULT '',
+    orden TINYINT DEFAULT 0,
+    estatus TINYINT DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 `
 
@@ -345,7 +348,7 @@ func TestMenuRepository_Integration(t *testing.T) {
 	parentIDPtr := func(v int) *int { return &v }
 
 	parent := &model.Menu{
-		Nombre:  "Principal",
+		Caption: "Principal",
 		Icono:   "home",
 		Link:    "/home",
 		IDPadre: nil,
@@ -358,7 +361,7 @@ func TestMenuRepository_Integration(t *testing.T) {
 	require.Greater(t, pID, int64(0))
 
 	child := &model.Menu{
-		Nombre:  "Hijo",
+		Caption: "Hijo",
 		Icono:   "child",
 		Link:    "/child",
 		IDPadre: parentIDPtr(int(pID)),
@@ -376,9 +379,9 @@ func TestMenuRepository_Integration(t *testing.T) {
 
 	found, err := repo.FindByID(int(pID))
 	require.NoError(t, err)
-	require.Equal(t, "Principal", found.Nombre)
+	require.Equal(t, "Principal", found.Caption)
 
-	found.Nombre = "Actualizado"
+	found.Caption = "Actualizado"
 	err = repo.Update(found)
 	require.NoError(t, err)
 

@@ -15,15 +15,27 @@ func NewFormacionRepository(db *sqlx.DB) *FormacionRepository {
 
 func (r *FormacionRepository) ListByUser(userID int) ([]model.Formacion, error) {
 	var items []model.Formacion
-	err := r.db.Select(&items, "SELECT * FROM formacion WHERE idusuario = ? AND estatus = 1 ORDER BY iniperiodo DESC", userID)
+	err := r.db.Select(&items, `
+		SELECT
+			id,
+			COALESCE(idusuario, 0) AS idusuario,
+			COALESCE(iniperiodo, '') AS iniperiodo,
+			COALESCE(finperiodo, '') AS finperiodo,
+			institucion,
+			titulo,
+			tipo,
+			estatus
+		FROM formacion
+		WHERE idusuario = ? AND estatus = 1
+		ORDER BY iniperiodo DESC`, userID)
 	return items, err
 }
 
 func (r *FormacionRepository) Create(f *model.Formacion) (int64, error) {
 	result, err := r.db.Exec(
-		`INSERT INTO formacion (idusuario, iniperiodo, finperiodo, institucion, titulo, tipo, estatus)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		f.IDUsuario, f.IniPeriodo, f.FinPeriodo, f.Institucion, f.Titulo, f.Tipo, f.Estatus)
+		`INSERT INTO formacion (idusuario, iniperiodo, finperiodo, institucion, titulo, tipo, orden, estatus)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		f.IDUsuario, f.IniPeriodo, f.FinPeriodo, f.Institucion, f.Titulo, f.Tipo, 0, f.Estatus)
 	if err != nil {
 		return 0, err
 	}

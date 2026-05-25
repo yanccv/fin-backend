@@ -54,7 +54,7 @@ func (r *MenuRepository) FindByID(id int) (*model.Menu, error) {
 func (r *MenuRepository) Create(m *model.Menu) (int64, error) {
 	result, err := r.db.Exec(
 		"INSERT INTO menu (caption, icono, link, target, permisos, ordenm, ordensm, padre, estatus) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		m.Nombre, m.Icono, m.Link, "", "[]", m.Orden, 0, m.IDPadre, m.Estatus)
+		m.Caption, m.Icono, m.Link, "", "[]", m.Orden, 0, m.IDPadre, m.Estatus)
 	if err != nil {
 		return 0, err
 	}
@@ -64,7 +64,7 @@ func (r *MenuRepository) Create(m *model.Menu) (int64, error) {
 func (r *MenuRepository) Update(m *model.Menu) error {
 	_, err := r.db.Exec(
 		"UPDATE menu SET caption=?, icono=?, link=?, ordenm=?, padre=?, estatus=? WHERE id=?",
-		m.Nombre, m.Icono, m.Link, m.Orden, m.IDPadre, m.Estatus, m.ID)
+		m.Caption, m.Icono, m.Link, m.Orden, m.IDPadre, m.Estatus, m.ID)
 	return err
 }
 
@@ -117,8 +117,8 @@ func (r *MenuRepository) ListByUser(userID int) ([]*model.MenuTreeNode, error) {
 	// Build tree: attach children to parents
 	var roots []*model.MenuTreeNode
 	for _, node := range menuMap {
-		if node.IDPadre != nil && *node.IDPadre > 0 {
-			if parent, ok := menuMap[*node.IDPadre]; ok {
+		if node.Menu.IDPadre != nil && *node.Menu.IDPadre > 0 {
+			if parent, ok := menuMap[*node.Menu.IDPadre]; ok {
 				parent.Children = append(parent.Children, node)
 			} else {
 				roots = append(roots, node)

@@ -26,7 +26,7 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, APIResponse{
 		Success: true,
 		Token:   token,
-		Data:    payload,
+		Data:    []*service.TokenPayload{payload},
 	})
 }
 
@@ -132,6 +132,6 @@ func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, APIResponse{
 		Success: true,
 		Token:   token,
-		Data:    payload,
+		Data:    []*service.TokenPayload{payload},
 	})
 }

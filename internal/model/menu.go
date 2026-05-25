@@ -2,7 +2,7 @@ package model
 
 type Menu struct {
 	ID       int    `db:"id" json:"id"`
-	Nombre   string `db:"nombre" json:"nombre"`
+	Caption  string `db:"nombre" json:"caption"`
 	Icono    string `db:"icono" json:"icono"`
 	Link     string `db:"link" json:"link"`
 	IDPadre  *int   `db:"idpadre" json:"idpadre"`
@@ -11,6 +11,6 @@ type Menu struct {
 }
 
 type MenuTreeNode struct {
-	Menu
+	Menu     Menu            `json:"menu"`
 	Children []*MenuTreeNode `json:"children,omitempty"`
 }

@@ -35,7 +35,7 @@ func (h *Handlers) CreateMenu(w http.ResponseWriter, r *http.Request) {
 	}
 
 	menu := &model.Menu{
-		Nombre:  req.Nombre,
+		Caption: req.Nombre,
 		Icono:   req.Icono,
 		Link:    req.Link,
 		IDPadre: req.Padre,
@@ -76,7 +76,7 @@ func (h *Handlers) UpdateMenu(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.Nombre != "" {
-		menu.Nombre = req.Nombre
+		menu.Caption = req.Nombre
 	}
 	if req.Icono != "" {
 		menu.Icono = req.Icono
@@ -151,6 +151,9 @@ func (h *Handlers) ListMenusByUser(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar menús del usuario")
 		return
+	}
+	if tree == nil {
+		tree = []*model.MenuTreeNode{}
 	}
 
 	respondSuccess(w, tree)

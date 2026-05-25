@@ -7,6 +7,7 @@ import (
 
 	"github.com/fin-ai/api/internal/middleware"
 	"github.com/fin-ai/api/internal/model"
+	"github.com/go-chi/chi/v5"
 )
 
 func (h *Handlers) ListUsers(w http.ResponseWriter, r *http.Request) {
@@ -117,7 +118,10 @@ func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) GetProfessionalProfile(w http.ResponseWriter, r *http.Request) {
-	userIDStr := r.URL.Query().Get("id")
+	userIDStr := chi.URLParam(r, "id")
+	if userIDStr == "" {
+		userIDStr = r.URL.Query().Get("id")
+	}
 	userID := 0
 
 	if userIDStr != "" {
@@ -147,6 +151,12 @@ func (h *Handlers) GetProfessionalProfile(w http.ResponseWriter, r *http.Request
 	redes, _ := h.repos.Ursociales.ListByUser(userID)
 	agenda, _ := h.repos.Agenda.FindActiveByUser(userID)
 
+	if formacion == nil {
+		formacion = []model.Formacion{}
+	}
+	if experiencia == nil {
+		experiencia = []model.Experiencia{}
+	}
 	profile := map[string]interface{}{
 		"id":          user.ID,
 		"nombres":     user.Nombres,
@@ -154,7 +164,7 @@ func (h *Handlers) GetProfessionalProfile(w http.ResponseWriter, r *http.Request
 		"tmovil":      user.TMovil,
 		"tfijo":       user.TFijo,
 		"correo":      user.Correo,
-		"soy":         "",
+		"soy":         user.Soy,
 		"idprofesion": user.IDProfesion,
 		"rss":         redes,
 		"foto":        user.Foto,

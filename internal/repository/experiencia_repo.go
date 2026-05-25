@@ -15,7 +15,21 @@ func NewExperienciaRepository(db *sqlx.DB) *ExperienciaRepository {
 
 func (r *ExperienciaRepository) ListByUser(userID int) ([]model.Experiencia, error) {
 	var items []model.Experiencia
-	err := r.db.Select(&items, "SELECT * FROM uexperiencia WHERE idusuario = ? AND estatus = 1 ORDER BY orden ASC, iniperiodo DESC", userID)
+	err := r.db.Select(&items, `
+		SELECT
+			id,
+			COALESCE(idusuario, 0) AS idusuario,
+			COALESCE(imagen, '') AS imagen,
+			COALESCE(iniperiodo, '') AS iniperiodo,
+			COALESCE(finperiodo, '') AS finperiodo,
+			empresa,
+			ubicacion,
+			experiencia,
+			COALESCE(orden, 0) AS orden,
+			COALESCE(estatus, 0) AS estatus
+		FROM uexperiencia
+		WHERE idusuario = ? AND estatus = 1
+		ORDER BY orden ASC, iniperiodo DESC`, userID)
 	return items, err
 }
 
