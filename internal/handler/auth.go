@@ -19,7 +19,10 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
 
 	token, payload, err := h.svc.Auth.Login(req.Email, req.Password)
 	if err != nil {
-		respondError(w, http.StatusUnauthorized, "credenciales inválidas")
+		respondJSON(w, http.StatusOK, APIResponse{
+			Success: false,
+			Message: "credenciales inválidas",
+		})
 		return
 	}
 

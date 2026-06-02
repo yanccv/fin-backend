@@ -5,19 +5,31 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/fin-ai/api/internal/middleware"
 	"github.com/fin-ai/api/internal/model"
 	"github.com/go-chi/chi/v5"
 )
 
 func (h *Handlers) UpdatePassword(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		ID      int    `json:"id" validate:"required"`
-		Clave   string `json:"clave" validate:"required,min=8"`
-		RClave  string `json:"rclave" validate:"required"`
+		Actual  string `json:"actual"`
+		Clave   string `json:"clave"`
+		RClave  string `json:"rclave"`
 	}
 
 	if err := decodeJSON(r, &req); err != nil {
 		respondError(w, http.StatusBadRequest, "formato inválido")
+		return
+	}
+
+	claims := middleware.GetUserClaims(r)
+	if claims == nil {
+		respondError(w, http.StatusUnauthorized, "no autorizado")
+		return
+	}
+
+	if req.Clave == "" || req.RClave == "" {
+		respondError(w, http.StatusBadRequest, "clave requerida")
 		return
 	}
 
@@ -26,13 +38,30 @@ func (h *Handlers) UpdatePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	user, err := h.repos.Usuarios.FindByID(claims.ID)
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "error al obtener usuario")
+		return
+	}
+	if user == nil {
+		respondError(w, http.StatusNotFound, "usuario no encontrado")
+		return
+	}
+
+	if req.Actual != "" {
+		if err := h.svc.Auth.VerifyPassword(req.Actual, user.Clave); err != nil {
+			respondError(w, http.StatusBadRequest, "clave actual incorrecta")
+			return
+		}
+	}
+
 	hash, err := h.svc.Auth.HashPassword(req.Clave)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al procesar contraseña")
 		return
 	}
 
-	if err := h.repos.Usuarios.UpdatePassword(req.ID, hash); err != nil {
+	if err := h.repos.Usuarios.UpdatePassword(claims.ID, hash); err != nil {
 		respondError(w, http.StatusInternalServerError, "error al actualizar contraseña")
 		return
 	}
@@ -64,7 +93,45 @@ func (h *Handlers) SearchUsers(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusInternalServerError, "error al buscar usuarios")
 		return
 	}
-	respondJSON(w, http.StatusOK, APIResponse{Success: true, Data: users, Total: total})
+
+	result := make([]map[string]interface{}, 0, len(users))
+	for _, u := range users {
+		item := map[string]interface{}{
+			"id":        u.ID,
+			"dni":       u.DNI,
+			"nombres":   u.Nombres,
+			"apellidos": u.Apellidos,
+			"correo":    u.Correo,
+			"tmovil":    u.TMovil,
+			"tfijo":     u.TFijo,
+			"ciudad":    u.Ciudad,
+			"direccion": u.Direccion,
+			"fregistro": u.FRegistro,
+			"lconexion": u.LConexion,
+			"estatus":   u.Estatus,
+			"foto":      u.Foto,
+			"soy":       u.Soy,
+		}
+		if u.IDCiudad != nil {
+			c, err := h.repos.Ciudad.FindByID(*u.IDCiudad)
+			if err == nil {
+				p, _ := h.repos.Pais.FindByID(c.IDPais)
+				item["ciudad"] = map[string]interface{}{
+					"pais":     p,
+					"ciudades": []model.Ciudad{*c},
+				}
+			}
+		}
+		if u.IDProfesion != nil {
+			p, err := h.repos.Profesion.FindByID(*u.IDProfesion)
+			if err == nil {
+				item["profesion"] = p
+			}
+		}
+		result = append(result, item)
+	}
+
+	respondJSON(w, http.StatusOK, APIResponse{Success: true, Data: result, Total: total})
 }
 
 func (h *Handlers) GetAsesores(w http.ResponseWriter, r *http.Request) {
@@ -388,9 +455,10 @@ func (h *Handlers) ListAllProfessions(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) SaveProfession(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		ID         int    `json:"id,omitempty"`
-		Profesion  string `json:"profesion" validate:"required"`
-		Estatus    int    `json:"estatus"`
+		ID        int    `json:"id"`
+		Profesion string `json:"profesion"`
+		Sigla     string `json:"sigla"`
+		Estatus   int    `json:"estatus"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		respondError(w, http.StatusBadRequest, "formato inválido")
@@ -403,18 +471,21 @@ func (h *Handlers) SaveProfession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		existing.Profesion = req.Profesion
+		existing.Sigla = req.Sigla
 		existing.Estatus = req.Estatus
 		if err := h.repos.Profesion.Update(existing); err != nil {
 			respondError(w, http.StatusInternalServerError, "error al actualizar profesión")
 			return
 		}
+		respondJSON(w, http.StatusOK, APIResponse{Success: true, Data: existing, Message: "Profesión actualizada"})
 	} else {
-		if _, err := h.repos.Profesion.Create(&model.Profesion{Profesion: req.Profesion, Estatus: req.Estatus}); err != nil {
+		id, err := h.repos.Profesion.Create(&model.Profesion{Profesion: req.Profesion, Sigla: req.Sigla, Estatus: req.Estatus})
+		if err != nil {
 			respondError(w, http.StatusInternalServerError, "error al guardar profesión")
 			return
 		}
+		respondJSON(w, http.StatusOK, APIResponse{Success: true, Data: model.Profesion{ID: int(id), Profesion: req.Profesion, Sigla: req.Sigla, Estatus: req.Estatus}, Message: "Profesión guardada"})
 	}
-	respondSuccessMsg(w, "Profesión guardada")
 }
 
 func (h *Handlers) SearchProfessions(w http.ResponseWriter, r *http.Request) {
@@ -455,9 +526,9 @@ func (h *Handlers) ListAllAasesoria(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) SaveAasesoria(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		ID        int    `json:"id,omitempty"`
-		Area string `json:"area" validate:"required"`
-		Estatus   int    `json:"estatus"`
+		ID      int    `json:"id"`
+		Area    string `json:"area"`
+		Estatus int    `json:"estatus"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		respondError(w, http.StatusBadRequest, "formato inválido")
@@ -475,13 +546,15 @@ func (h *Handlers) SaveAasesoria(w http.ResponseWriter, r *http.Request) {
 			respondError(w, http.StatusInternalServerError, "error al actualizar área")
 			return
 		}
+		respondJSON(w, http.StatusOK, APIResponse{Success: true, Data: existing, Message: "Área actualizada"})
 	} else {
-		if _, err := h.repos.Aasesoria.Create(&model.Aasesoria{Area: req.Area, Estatus: req.Estatus}); err != nil {
+		id, err := h.repos.Aasesoria.Create(&model.Aasesoria{Area: req.Area, Estatus: req.Estatus})
+		if err != nil {
 			respondError(w, http.StatusInternalServerError, "error al guardar área")
 			return
 		}
+		respondJSON(w, http.StatusOK, APIResponse{Success: true, Data: model.Aasesoria{ID: int(id), Area: req.Area, Estatus: req.Estatus}, Message: "Área guardada"})
 	}
-	respondSuccessMsg(w, "Área guardada")
 }
 
 func (h *Handlers) DeleteAasesoria(w http.ResponseWriter, r *http.Request) {
@@ -550,12 +623,36 @@ func (h *Handlers) GetSessionDetails(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) SearchPublicityPrices(w http.ResponseWriter, r *http.Request) {
-	items, err := h.repos.PublicityPrice.ListAll()
+	prices, err := h.repos.PublicityPrice.ListAll()
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al buscar precios")
 		return
 	}
-	respondSuccess(w, items)
+
+	result := make([]map[string]interface{}, 0, len(prices))
+	for _, p := range prices {
+		item := map[string]interface{}{
+			"id":      p.ID,
+			"dias":    p.Dias,
+			"monto":   p.Monto,
+			"estatus": p.Estatus,
+		}
+		if p.IDTpublicidad > 0 {
+			t, err := h.repos.PublicityType.FindByID(p.IDTpublicidad)
+			if err == nil {
+				item["tipo"] = t
+			}
+		}
+		if p.IDPseccion > 0 {
+			s, err := h.repos.PublicitySeccion.FindByID(p.IDPseccion)
+			if err == nil {
+				item["seccion"] = s
+			}
+		}
+		result = append(result, item)
+	}
+
+	respondSuccess(w, result)
 }
 
 func (h *Handlers) ListAllPublicityTypes(w http.ResponseWriter, r *http.Request) {
@@ -582,29 +679,108 @@ func (h *Handlers) ListAllPublicitySecciones(w http.ResponseWriter, r *http.Requ
 		respondError(w, http.StatusInternalServerError, "error al listar secciones")
 		return
 	}
-	respondSuccess(w, items)
+
+	result := make([]map[string]interface{}, 0, len(items))
+	for _, s := range items {
+		item := map[string]interface{}{
+			"id":      s.ID,
+			"seccion": s.Seccion,
+			"estatus": s.Estatus,
+		}
+		if s.IDPagina > 0 {
+			p, err := h.repos.Pagina.FindByID(s.IDPagina)
+			if err == nil {
+				item["pagina"] = p
+			}
+		}
+		result = append(result, item)
+	}
+
+	respondSuccess(w, result)
 }
 
 func (h *Handlers) SavePublicitySeccion(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		ID       int    `json:"id,omitempty"`
-		Seccion  string `json:"seccion" validate:"required"`
-		IDPagina int    `json:"idpagina"`
-		Estatus  int    `json:"estatus"`
+	claims := middleware.GetUserClaims(r)
+	if claims == nil {
+		respondError(w, http.StatusUnauthorized, "no autorizado")
+		return
 	}
-	if err := decodeJSON(r, &req); err != nil {
+
+	var raw map[string]interface{}
+	if err := decodeJSON(r, &raw); err != nil {
 		respondError(w, http.StatusBadRequest, "formato inválido")
 		return
 	}
-	if req.ID > 0 {
-		respondError(w, http.StatusNotImplemented, "editar sección no implementado")
-		return
+
+	id, _ := extractID(raw["id"])
+	seccion, _ := raw["seccion"].(string)
+	estatus := 0
+	if raw["estatus"] != nil {
+		switch v := raw["estatus"].(type) {
+		case float64:
+			estatus = int(v)
+		case bool:
+			if v {
+				estatus = 1
+			}
+		}
 	}
-	if _, err := h.repos.PublicitySeccion.Create(&model.Psecciones{Seccion: req.Seccion, IDPagina: req.IDPagina, Estatus: req.Estatus}); err != nil {
-		respondError(w, http.StatusInternalServerError, "error al guardar sección")
-		return
+	idpagina := 0
+	if raw["idpagina"] != nil {
+		idpagina = int(raw["idpagina"].(float64))
+	} else if raw["pagina"] != nil {
+		if p, ok := raw["pagina"].(map[string]interface{}); ok {
+			if pid, ok := p["id"].(float64); ok {
+				idpagina = int(pid)
+			}
+		}
 	}
-	respondSuccessMsg(w, "Sección guardada")
+
+	if id > 0 {
+		existing, err := h.repos.PublicitySeccion.FindByID(id)
+		if err != nil {
+			respondError(w, http.StatusNotFound, "sección no encontrada")
+			return
+		}
+		existing.Seccion = seccion
+		existing.IDPagina = idpagina
+		existing.Estatus = estatus
+		if err := h.repos.PublicitySeccion.Update(existing); err != nil {
+			respondError(w, http.StatusInternalServerError, "error al actualizar sección")
+			return
+		}
+		result := map[string]interface{}{
+			"id":      existing.ID,
+			"seccion": existing.Seccion,
+			"estatus": existing.Estatus,
+		}
+		if existing.IDPagina > 0 {
+			p, err := h.repos.Pagina.FindByID(existing.IDPagina)
+			if err == nil {
+				result["pagina"] = p
+			}
+		}
+		respondJSON(w, http.StatusOK, APIResponse{Success: true, Data: result, Message: "Sección actualizada"})
+	} else {
+		s := &model.Psecciones{Seccion: seccion, IDPagina: idpagina, Estatus: estatus}
+		newID, err := h.repos.PublicitySeccion.Create(s)
+		if err != nil {
+			respondError(w, http.StatusInternalServerError, "error al guardar sección")
+			return
+		}
+		result := map[string]interface{}{
+			"id":      int(newID),
+			"seccion": seccion,
+			"estatus": estatus,
+		}
+		if idpagina > 0 {
+			p, err := h.repos.Pagina.FindByID(idpagina)
+			if err == nil {
+				result["pagina"] = p
+			}
+		}
+		respondJSON(w, http.StatusOK, APIResponse{Success: true, Data: result, Message: "Sección guardada"})
+	}
 }
 
 func (h *Handlers) DeletePublicitySeccion(w http.ResponseWriter, r *http.Request) {
@@ -627,7 +803,24 @@ func (h *Handlers) SearchPublicitySecciones(w http.ResponseWriter, r *http.Reque
 		respondError(w, http.StatusInternalServerError, "error al buscar secciones")
 		return
 	}
-	respondSuccess(w, items)
+
+	result := make([]map[string]interface{}, 0, len(items))
+	for _, s := range items {
+		item := map[string]interface{}{
+			"id":      s.ID,
+			"seccion": s.Seccion,
+			"estatus": s.Estatus,
+		}
+		if s.IDPagina > 0 {
+			p, err := h.repos.Pagina.FindByID(s.IDPagina)
+			if err == nil {
+				item["pagina"] = p
+			}
+		}
+		result = append(result, item)
+	}
+
+	respondSuccess(w, result)
 }
 
 func (h *Handlers) GetCategory(w http.ResponseWriter, r *http.Request) {

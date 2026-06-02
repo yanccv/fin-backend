@@ -439,16 +439,46 @@ func (h *Handlers) ListAllAdPrices(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusInternalServerError, "error al listar precios")
 		return
 	}
-	respondSuccess(w, prices)
+
+	result := make([]map[string]interface{}, 0, len(prices))
+	for _, p := range prices {
+		item := map[string]interface{}{
+			"id":      p.ID,
+			"dias":    p.Dias,
+			"monto":   p.Monto,
+			"estatus": p.Estatus,
+		}
+		if p.IDTpublicidad > 0 {
+			t, err := h.repos.PublicityType.FindByID(p.IDTpublicidad)
+			if err == nil {
+				item["tipo"] = t
+			}
+		}
+		if p.IDPseccion > 0 {
+			s, err := h.repos.PublicitySeccion.FindByID(p.IDPseccion)
+			if err == nil {
+				item["seccion"] = s
+			}
+		}
+		result = append(result, item)
+	}
+
+	respondSuccess(w, result)
 }
 
 func (h *Handlers) SaveAdPrice(w http.ResponseWriter, r *http.Request) {
+	claims := middleware.GetUserClaims(r)
+	if claims == nil {
+		respondError(w, http.StatusUnauthorized, "no autorizado")
+		return
+	}
+
 	var req struct {
-		ID            int     `json:"id,omitempty"`
-		Dias          int     `json:"dias" validate:"required"`
-		Monto         float64 `json:"monto" validate:"required"`
-		IDPseccion    int     `json:"idpseccion" validate:"required"`
-		IDTpublicidad int     `json:"idtpublicidad" validate:"required"`
+		ID            int     `json:"id"`
+		Dias          int     `json:"dias"`
+		Monto         float64 `json:"monto"`
+		IDPseccion    int     `json:"idpseccion"`
+		IDTpublicidad int     `json:"idtpublicidad"`
 		Estatus       int     `json:"estatus"`
 	}
 
@@ -468,11 +498,30 @@ func (h *Handlers) SaveAdPrice(w http.ResponseWriter, r *http.Request) {
 		price.IDPseccion = req.IDPseccion
 		price.IDTpublicidad = req.IDTpublicidad
 		price.Estatus = req.Estatus
+		price.IDUsuario = claims.ID
 		if err := h.repos.PublicityPrice.Update(price); err != nil {
 			respondError(w, http.StatusInternalServerError, "error al actualizar precio")
 			return
 		}
-		respondSuccessMsg(w, "Precio Actualizado")
+		result := map[string]interface{}{
+			"id":      price.ID,
+			"dias":    price.Dias,
+			"monto":   price.Monto,
+			"estatus": price.Estatus,
+		}
+		if price.IDTpublicidad > 0 {
+			t, err := h.repos.PublicityType.FindByID(price.IDTpublicidad)
+			if err == nil {
+				result["tipo"] = t
+			}
+		}
+		if price.IDPseccion > 0 {
+			s, err := h.repos.PublicitySeccion.FindByID(price.IDPseccion)
+			if err == nil {
+				result["seccion"] = s
+			}
+		}
+		respondJSON(w, http.StatusOK, APIResponse{Success: true, Data: result, Message: "Precio Actualizado"})
 	} else {
 		price := &model.Ppublicidad{
 			Dias:          req.Dias,
@@ -480,12 +529,32 @@ func (h *Handlers) SaveAdPrice(w http.ResponseWriter, r *http.Request) {
 			IDPseccion:    req.IDPseccion,
 			IDTpublicidad: req.IDTpublicidad,
 			Estatus:       req.Estatus,
+			IDUsuario:     claims.ID,
 		}
-		if _, err := h.repos.PublicityPrice.Create(price); err != nil {
+		id, err := h.repos.PublicityPrice.Create(price)
+		if err != nil {
 			respondError(w, http.StatusInternalServerError, "error al guardar precio")
 			return
 		}
-		respondSuccessMsg(w, "Precio Guardado")
+		result := map[string]interface{}{
+			"id":      int(id),
+			"dias":    req.Dias,
+			"monto":   req.Monto,
+			"estatus": req.Estatus,
+		}
+		if req.IDTpublicidad > 0 {
+			t, err := h.repos.PublicityType.FindByID(req.IDTpublicidad)
+			if err == nil {
+				result["tipo"] = t
+			}
+		}
+		if req.IDPseccion > 0 {
+			s, err := h.repos.PublicitySeccion.FindByID(req.IDPseccion)
+			if err == nil {
+				result["seccion"] = s
+			}
+		}
+		respondJSON(w, http.StatusOK, APIResponse{Success: true, Data: result, Message: "Precio Guardado"})
 	}
 }
 

@@ -48,3 +48,8 @@ func (r *ExperienciaRepository) SoftDelete(id int) error {
 	_, err := r.db.Exec("UPDATE uexperiencia SET estatus = 0 WHERE id = ?", id)
 	return err
 }
+
+func (r *ExperienciaRepository) DeleteByUser(userID int) error {
+	_, err := r.db.Exec("DELETE FROM uexperiencia WHERE idusuario = ?", userID)
+	return err
+}

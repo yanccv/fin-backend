@@ -69,9 +69,9 @@ func (r *UsuarioRepository) Create(u *model.Usuario) (int64, error) {
 
 func (r *UsuarioRepository) Update(u *model.Usuario) error {
 	_, err := r.db.Exec(`
-		UPDATE usuarios SET dni=?, nombres=?, apellidos=?, correo=?, tmovil=?, tfijo=?, ciudad=?, direccion=?, idciudad=?, idprofesion=?
+		UPDATE usuarios SET dni=?, nombres=?, apellidos=?, correo=?, tmovil=?, tfijo=?, ciudad=?, direccion=?, soy=?, idciudad=?, idprofesion=?
 		WHERE id=?`,
-		u.DNI, u.Nombres, u.Apellidos, u.Correo, u.TMovil, u.TFijo, u.Ciudad, u.Direccion, u.IDCiudad, u.IDProfesion, u.ID)
+		u.DNI, u.Nombres, u.Apellidos, u.Correo, u.TMovil, u.TFijo, u.Ciudad, u.Direccion, u.Soy, u.IDCiudad, u.IDProfesion, u.ID)
 	return err
 }
 

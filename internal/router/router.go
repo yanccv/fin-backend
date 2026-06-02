@@ -202,6 +202,7 @@ func Setup(r chi.Router, h *handler.Handlers) {
 			auth.Post("/aasesoria/edit", h.SaveAasesoria)
 			auth.Delete("/aasesoria/delete/{id}", h.DeleteAasesoria)
 			auth.Get("/aasesoria/search", h.SearchAasesoria)
+			auth.Get("/aasesoria/user/{id}", h.GetUserAreas)
 
 			auth.Get("/publicity-price-all", h.ListAllAdPrices)
 			auth.Get("/publicity-price/listall", h.ListAllAdPrices)

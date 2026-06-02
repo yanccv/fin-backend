@@ -39,3 +39,12 @@ func (r *PublicitySeccionRepository) SoftDelete(id int) error {
 	_, err := r.db.Exec("UPDATE psecciones SET estatus = 0 WHERE id = ?", id)
 	return err
 }
+
+func (r *PublicitySeccionRepository) FindByID(id int) (*model.Psecciones, error) {
+	var s model.Psecciones
+	err := r.db.Get(&s, "SELECT * FROM psecciones WHERE id = ?", id)
+	if err != nil {
+		return nil, err
+	}
+	return &s, nil
+}

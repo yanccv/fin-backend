@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/fin-ai/api/internal/middleware"
 	"github.com/fin-ai/api/internal/model"
@@ -35,6 +36,7 @@ func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		Correo          string `json:"correo,omitempty"`
 		TMovil          string `json:"tmovil,omitempty"`
 		TFijo           string `json:"tfijo,omitempty"`
+		Soy             string `json:"soy,omitempty"`
 		Ciudad          string `json:"ciudad,omitempty"`
 		Direccion       string `json:"direccion,omitempty"`
 		IDCiudad        *int   `json:"idciudad,omitempty"`
@@ -84,6 +86,9 @@ func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	if req.Direccion != "" {
 		user.Direccion = req.Direccion
 	}
+	if req.Soy != "" {
+		user.Soy = req.Soy
+	}
 	if req.IDCiudad != nil {
 		user.IDCiudad = req.IDCiudad
 	}
@@ -125,26 +130,33 @@ func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	payload := &service.TokenPayload{
-		ID:        user.ID,
-		DNI:       user.DNI,
-		Correo:    user.Correo,
-		Nombres:   user.Nombres,
-		Apellidos: user.Apellidos,
-		Foto:      user.Foto,
+	if claims.ID == req.ID {
+		payload := &service.TokenPayload{
+			ID:        user.ID,
+			DNI:       user.DNI,
+			Correo:    user.Correo,
+			Nombres:   user.Nombres,
+			Apellidos: user.Apellidos,
+			Foto:      user.Foto,
+		}
+		token, err := h.svc.Auth.GenerateToken(payload)
+		if err != nil {
+			respondError(w, http.StatusInternalServerError, "error al generar token")
+			return
+		}
+		respondJSON(w, http.StatusOK, APIResponse{
+			Success: true,
+			Token:   token,
+			Data:    user,
+			Message: "Datos Actualizados",
+		})
+	} else {
+		respondJSON(w, http.StatusOK, APIResponse{
+			Success: true,
+			Data:    user,
+			Message: "Datos Actualizados",
+		})
 	}
-	token, err := h.svc.Auth.GenerateToken(payload)
-	if err != nil {
-		respondError(w, http.StatusInternalServerError, "error al generar token")
-		return
-	}
-
-	respondJSON(w, http.StatusOK, APIResponse{
-		Success: true,
-		Token:   token,
-		Data:    user,
-		Message: "Datos Actualizados",
-	})
 }
 
 func (h *Handlers) GetProfessionalProfile(w http.ResponseWriter, r *http.Request) {
@@ -274,6 +286,7 @@ func (h *Handlers) SaveProfessionalProfile(w http.ResponseWriter, r *http.Reques
 	if estudiosJSON != "" {
 		var estudios []model.Formacion
 		if err := json.Unmarshal([]byte(estudiosJSON), &estudios); err == nil {
+			h.repos.Formacion.DeleteByUser(userID)
 			for _, e := range estudios {
 				e.IDUsuario = userID
 				e.Estatus = 1
@@ -286,11 +299,24 @@ func (h *Handlers) SaveProfessionalProfile(w http.ResponseWriter, r *http.Reques
 	if experienciaJSON != "" {
 		var exp []model.Experiencia
 		if err := json.Unmarshal([]byte(experienciaJSON), &exp); err == nil {
+			h.repos.Experiencia.DeleteByUser(userID)
 			for _, e := range exp {
 				e.IDUsuario = userID
 				e.Estatus = 1
 				h.repos.Experiencia.Create(&e)
 			}
+		}
+	}
+
+	areaJSON := r.FormValue("area")
+	if areaJSON != "" {
+		var areas []model.Aasesoria
+		if err := json.Unmarshal([]byte(areaJSON), &areas); err == nil {
+			ids := make([]int, len(areas))
+			for i, a := range areas {
+				ids[i] = a.ID
+			}
+			h.repos.Usuarios.AssignAreas(userID, ids)
 		}
 	}
 
@@ -308,8 +334,9 @@ func (h *Handlers) AddEducation(w http.ResponseWriter, r *http.Request) {
 		IDUsuario   int    `json:"idusuario" validate:"required"`
 		Titulo      string `json:"titulo" validate:"required"`
 		Institucion string `json:"institucion" validate:"required"`
-		IniPeriodo  string `json:"iniperiodo,omitempty"`
-		FinPeriodo  string `json:"finperiodo,omitempty"`
+		Tipo        string `json:"tipo"`
+		IniPeriodo  string `json:"iniperiodo"`
+		FinPeriodo  string `json:"finperiodo"`
 	}
 
 	if err := decodeJSON(r, &req); err != nil {
@@ -326,15 +353,24 @@ func (h *Handlers) AddEducation(w http.ResponseWriter, r *http.Request) {
 		IDUsuario:   req.IDUsuario,
 		Titulo:      req.Titulo,
 		Institucion: req.Institucion,
+		Tipo:        req.Tipo,
+		IniPeriodo:  req.IniPeriodo,
+		FinPeriodo:  req.FinPeriodo,
 		Estatus:     1,
 	}
 
-	if _, err := h.repos.Formacion.Create(formacion); err != nil {
+	id, err := h.repos.Formacion.Create(formacion)
+	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al guardar formación")
 		return
 	}
+	formacion.ID = int(id)
 
-	respondSuccessMsg(w, "formación guardada")
+	respondJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "formación guardada",
+		"data":    formacion,
+	})
 }
 
 func (h *Handlers) DeleteEducation(w http.ResponseWriter, r *http.Request) {
@@ -344,15 +380,32 @@ func (h *Handlers) DeleteEducation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req struct {
-		ID int `json:"id" validate:"required"`
+	idStr := chi.URLParam(r, "id")
+	var id int
+	if idStr != "" {
+		var err error
+		id, err = strconv.Atoi(idStr)
+		if err != nil {
+			respondError(w, http.StatusBadRequest, "id inválido")
+			return
+		}
+	} else {
+		var req struct {
+			ID int `json:"id"`
+		}
+		if err := decodeJSON(r, &req); err != nil {
+			respondError(w, http.StatusBadRequest, "formato inválido")
+			return
+		}
+		id = req.ID
 	}
-	if err := decodeJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "formato inválido")
+
+	if id == 0 {
+		respondError(w, http.StatusBadRequest, "id requerido")
 		return
 	}
 
-	if err := h.repos.Formacion.SoftDelete(req.ID); err != nil {
+	if err := h.repos.Formacion.SoftDelete(id); err != nil {
 		respondError(w, http.StatusInternalServerError, "error al eliminar formación")
 		return
 	}
@@ -367,39 +420,71 @@ func (h *Handlers) AddExperience(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req struct {
-		IDUsuario    int    `json:"idusuario" validate:"required"`
-		Empresa      string `json:"empresa" validate:"required"`
-		Experiencia  string `json:"experiencia" validate:"required"`
-		Ubicacion    string `json:"ubicacion,omitempty"`
-		IniPeriodo   string `json:"iniperiodo,omitempty"`
-		FinPeriodo   string `json:"finperiodo,omitempty"`
-	}
+	contentType := r.Header.Get("Content-Type")
 
-	if err := decodeJSON(r, &req); err != nil {
+	if err := r.ParseMultipartForm(32 << 20); err != nil && contentType != "application/json" {
 		respondError(w, http.StatusBadRequest, "formato inválido")
 		return
 	}
 
-	if err := validate.Struct(req); err != nil {
+	var idUsuario int
+	var empresa, experiencia, ubicacion, iniPeriodo, finPeriodo string
+
+	if strings.HasPrefix(contentType, "multipart/form-data") {
+		idUsuario, _ = strconv.Atoi(r.FormValue("idusuario"))
+		empresa = r.FormValue("empresa")
+		experiencia = r.FormValue("experiencia")
+		ubicacion = r.FormValue("ubicacion")
+		iniPeriodo = r.FormValue("iniperiodo")
+		finPeriodo = r.FormValue("finperiodo")
+	} else {
+		var req struct {
+			IDUsuario    int    `json:"idusuario"`
+			Empresa      string `json:"empresa"`
+			Experiencia  string `json:"experiencia"`
+			Ubicacion    string `json:"ubicacion"`
+			IniPeriodo   string `json:"iniperiodo"`
+			FinPeriodo   string `json:"finperiodo"`
+		}
+		if err := decodeJSON(r, &req); err != nil {
+			respondError(w, http.StatusBadRequest, "formato inválido")
+			return
+		}
+		idUsuario = req.IDUsuario
+		empresa = req.Empresa
+		experiencia = req.Experiencia
+		ubicacion = req.Ubicacion
+		iniPeriodo = req.IniPeriodo
+		finPeriodo = req.FinPeriodo
+	}
+
+	if idUsuario == 0 || empresa == "" || experiencia == "" {
 		respondError(w, http.StatusBadRequest, "datos inválidos")
 		return
 	}
 
 	exp := &model.Experiencia{
-		IDUsuario:   req.IDUsuario,
-		Empresa:     req.Empresa,
-		Experiencia: req.Experiencia,
-		Ubicacion:   req.Ubicacion,
+		IDUsuario:   idUsuario,
+		Empresa:     empresa,
+		Experiencia: experiencia,
+		Ubicacion:   ubicacion,
+		IniPeriodo:  iniPeriodo,
+		FinPeriodo:  finPeriodo,
 		Estatus:     1,
 	}
 
-	if _, err := h.repos.Experiencia.Create(exp); err != nil {
+	id, err := h.repos.Experiencia.Create(exp)
+	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al guardar experiencia")
 		return
 	}
+	exp.ID = int(id)
 
-	respondSuccessMsg(w, "experiencia guardada")
+	respondJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "experiencia guardada",
+		"data":    exp,
+	})
 }
 
 func (h *Handlers) DeleteExperience(w http.ResponseWriter, r *http.Request) {
@@ -409,15 +494,32 @@ func (h *Handlers) DeleteExperience(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req struct {
-		ID int `json:"id" validate:"required"`
+	idStr := chi.URLParam(r, "id")
+	var id int
+	if idStr != "" {
+		var err error
+		id, err = strconv.Atoi(idStr)
+		if err != nil {
+			respondError(w, http.StatusBadRequest, "id inválido")
+			return
+		}
+	} else {
+		var req struct {
+			ID int `json:"id"`
+		}
+		if err := decodeJSON(r, &req); err != nil {
+			respondError(w, http.StatusBadRequest, "formato inválido")
+			return
+		}
+		id = req.ID
 	}
-	if err := decodeJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "formato inválido")
+
+	if id == 0 {
+		respondError(w, http.StatusBadRequest, "id requerido")
 		return
 	}
 
-	if err := h.repos.Experiencia.SoftDelete(req.ID); err != nil {
+	if err := h.repos.Experiencia.SoftDelete(id); err != nil {
 		respondError(w, http.StatusInternalServerError, "error al eliminar experiencia")
 		return
 	}
@@ -436,6 +538,23 @@ func (h *Handlers) ListAvailableAreas(w http.ResponseWriter, r *http.Request) {
 	areas, err := h.repos.Aasesoria.FindAvailableByUser(userID)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar áreas disponibles")
+		return
+	}
+
+	respondSuccess(w, areas)
+}
+
+func (h *Handlers) GetUserAreas(w http.ResponseWriter, r *http.Request) {
+	userIDStr := chi.URLParam(r, "id")
+	userID, err := strconv.Atoi(userIDStr)
+	if err != nil {
+		respondError(w, http.StatusBadRequest, "id inválido")
+		return
+	}
+
+	areas, err := h.repos.Aasesoria.FindByUser(userID)
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "error al obtener áreas del usuario")
 		return
 	}
 

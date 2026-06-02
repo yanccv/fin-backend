@@ -46,3 +46,8 @@ func (r *FormacionRepository) SoftDelete(id int) error {
 	_, err := r.db.Exec("UPDATE formacion SET estatus = 0 WHERE id = ?", id)
 	return err
 }
+
+func (r *FormacionRepository) DeleteByUser(userID int) error {
+	_, err := r.db.Exec("DELETE FROM formacion WHERE idusuario = ?", userID)
+	return err
+}
