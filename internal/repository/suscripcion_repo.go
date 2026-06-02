@@ -1,6 +1,10 @@
 package repository
 
 import (
+	"database/sql"
+	"errors"
+	"fmt"
+
 	"github.com/fin-ai/api/internal/model"
 	"github.com/jmoiron/sqlx"
 )
@@ -15,19 +19,22 @@ func NewSuscripcionRepository(db *sqlx.DB) *SuscripcionRepository {
 
 func (r *SuscripcionRepository) FindByEmail(email string) (*model.Suscrito, error) {
 	var s model.Suscrito
-	err := r.db.Get(&s, "SELECT * FROM suscritos WHERE correo = ?", email)
+	err := r.db.Get(&s, "SELECT correo, inserted, estatus FROM suscritos WHERE correo = ?", email)
 	if err != nil {
-		return nil, err
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("suscrito %s: %w", email, ErrNotFound)
+		}
+		return nil, fmt.Errorf("querying suscrito by email: %w", err)
 	}
 	return &s, nil
 }
 
-func (r *SuscripcionRepository) Create(s *model.Suscrito) (int64, error) {
-	result, err := r.db.Exec(
-		"INSERT INTO suscritos (correo, idprofesion, fregistro, estatus) VALUES (?, ?, NOW(), 1)",
-		s.Correo, s.IDProfesion)
+func (r *SuscripcionRepository) Create(s *model.Suscrito) error {
+	_, err := r.db.Exec(
+		"INSERT INTO suscritos (correo, estatus) VALUES (?, 1)",
+		s.Correo)
 	if err != nil {
-		return 0, err
+		return fmt.Errorf("creating suscrito: %w", err)
 	}
-	return result.LastInsertId()
+	return nil
 }

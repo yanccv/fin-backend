@@ -25,6 +25,40 @@ func (r *PublicityTypeRepository) ListAll() ([]model.Tpublicidad, error) {
 	return items, err
 }
 
+func (r *PublicityTypeRepository) ListAllWithServicio() ([]model.TpublicidadWithServicio, error) {
+	var items []model.TpublicidadWithServicio
+	err := r.db.Select(&items, `
+		SELECT t.*, s.id AS `+"`servicio.id`"+`, s.servicio AS `+"`servicio.servicio`"+`
+		FROM tpublicidad t
+		JOIN servicios s ON s.id = t.idservicio
+		ORDER BY t.tpublicidad`)
+	return items, err
+}
+
+func (r *PublicityTypeRepository) ListActiveWithServicio() ([]model.TpublicidadWithServicio, error) {
+	var items []model.TpublicidadWithServicio
+	err := r.db.Select(&items, `
+		SELECT t.*, s.id AS `+"`servicio.id`"+`, s.servicio AS `+"`servicio.servicio`"+`
+		FROM tpublicidad t
+		JOIN servicios s ON s.id = t.idservicio
+		WHERE t.estatus = 1
+		ORDER BY t.tpublicidad`)
+	return items, err
+}
+
+func (r *PublicityTypeRepository) FindByIDWithServicio(id int) (*model.TpublicidadWithServicio, error) {
+	var item model.TpublicidadWithServicio
+	err := r.db.Get(&item, `
+		SELECT t.*, s.id AS `+"`servicio.id`"+`, s.servicio AS `+"`servicio.servicio`"+`
+		FROM tpublicidad t
+		JOIN servicios s ON s.id = t.idservicio
+		WHERE t.id = ?`, id)
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
 func (r *PublicityTypeRepository) FindByID(id int) (*model.Tpublicidad, error) {
 	var item model.Tpublicidad
 	err := r.db.Get(&item, "SELECT * FROM tpublicidad WHERE id = ?", id)

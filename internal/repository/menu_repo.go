@@ -27,10 +27,12 @@ func (r *MenuRepository) ListAll() ([]model.Menu, error) {
 			COALESCE(link, '') AS link,
 			padre AS idpadre,
 			ordenm AS orden,
-			COALESCE(estatus, 0) AS estatus
+			COALESCE(ordensm, 0) AS ordensm,
+			COALESCE(estatus, 0) AS estatus,
+			COALESCE(permisos, '[]') AS permisos
 		FROM menu
 		WHERE estatus = 1
-		ORDER BY ordenm`)
+		ORDER BY ordenm, COALESCE(ordensm, 0) ASC`)
 	return menus, err
 }
 
@@ -43,7 +45,9 @@ func (r *MenuRepository) FindByID(id int) (*model.Menu, error) {
 			COALESCE(link, '') AS link,
 			padre AS idpadre,
 			ordenm AS orden,
-			COALESCE(estatus, 0) AS estatus
+			COALESCE(ordensm, 0) AS ordensm,
+			COALESCE(estatus, 0) AS estatus,
+			COALESCE(permisos, '[]') AS permisos
 		FROM menu WHERE id = ?`, id)
 	if err != nil {
 		return nil, err
@@ -62,9 +66,13 @@ func (r *MenuRepository) Create(m *model.Menu) (int64, error) {
 }
 
 func (r *MenuRepository) Update(m *model.Menu) error {
+	ordensm := 0
+	if m.OrdenSM != nil {
+		ordensm = *m.OrdenSM
+	}
 	_, err := r.db.Exec(
-		"UPDATE menu SET caption=?, icono=?, link=?, ordenm=?, padre=?, estatus=? WHERE id=?",
-		m.Caption, m.Icono, m.Link, m.Orden, m.IDPadre, m.Estatus, m.ID)
+		"UPDATE menu SET caption=?, icono=?, link=?, ordenm=?, ordensm=?, padre=?, estatus=? WHERE id=?",
+		m.Caption, m.Icono, m.Link, m.Orden, ordensm, m.IDPadre, m.Estatus, m.ID)
 	return err
 }
 
@@ -78,28 +86,33 @@ func (r *MenuRepository) Reorder(id, newOrder int) error {
 	return err
 }
 
+func (r *MenuRepository) ReorderSub(id, newOrder int) error {
+	_, err := r.db.Exec("UPDATE menu SET ordensm = ? WHERE id = ?", newOrder, id)
+	return err
+}
+
 func (r *MenuRepository) ListByUser(userID int) ([]*model.MenuTreeNode, error) {
 	var menus []struct {
 		model.Menu
-		IDPerfil  int    `db:"idperfil"`
 		Permisos  string `db:"permisos"`
 	}
 
 	err := r.db.Select(&menus, `
-		SELECT DISTINCT
+		SELECT
 			m.id,
 			m.caption AS nombre,
 			COALESCE(m.link, '') AS link,
 			m.padre AS idpadre,
-			m.ordenm AS orden,
+		m.ordenm,
+		m.ordensm,
 			COALESCE(m.estatus, 0) AS estatus,
-			up.idperfil,
-			mp.permisos
+			ANY_VALUE(mp.permisos) AS permisos
 		FROM menu m
 		INNER JOIN uperfiles up ON up.idmenu = m.id AND up.estatus = 1
 		INNER JOIN musuarios mp ON mp.iduperfiles = up.id AND mp.idusuario = ? AND mp.estatus = 1
 		WHERE m.estatus = 1
-		ORDER BY m.ordenm`, userID)
+		GROUP BY m.id
+		ORDER BY m.ordenm, COALESCE(m.ordensm, 0) ASC`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -114,9 +127,10 @@ func (r *MenuRepository) ListByUser(userID int) ([]*model.MenuTreeNode, error) {
 		menuMap[menu.ID] = node
 	}
 
-	// Build tree: attach children to parents
+	// Build tree: attach children to parents in the sorted order
 	var roots []*model.MenuTreeNode
-	for _, node := range menuMap {
+	for _, item := range menus {
+		node := menuMap[item.Menu.ID]
 		if node.Menu.IDPadre != nil && *node.Menu.IDPadre > 0 {
 			if parent, ok := menuMap[*node.Menu.IDPadre]; ok {
 				parent.Children = append(parent.Children, node)

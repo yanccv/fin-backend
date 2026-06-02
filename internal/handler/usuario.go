@@ -7,6 +7,7 @@ import (
 
 	"github.com/fin-ai/api/internal/middleware"
 	"github.com/fin-ai/api/internal/model"
+	"github.com/fin-ai/api/internal/service"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -43,6 +44,9 @@ func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		PerfilesActivos []struct {
 			ID int `json:"id"`
 		} `json:"perfilesActivos,omitempty"`
+		Areas []struct {
+			ID int `json:"id"`
+		} `json:"areas,omitempty"`
 	}
 
 	if err := decodeJSON(r, &req); err != nil {
@@ -110,8 +114,34 @@ func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if req.Areas != nil {
+		areaIDs := make([]int, len(req.Areas))
+		for i, a := range req.Areas {
+			areaIDs[i] = a.ID
+		}
+		if err := h.repos.Usuarios.AssignAreas(req.ID, areaIDs); err != nil {
+			respondError(w, http.StatusInternalServerError, "error al asignar áreas de asesoría")
+			return
+		}
+	}
+
+	payload := &service.TokenPayload{
+		ID:        user.ID,
+		DNI:       user.DNI,
+		Correo:    user.Correo,
+		Nombres:   user.Nombres,
+		Apellidos: user.Apellidos,
+		Foto:      user.Foto,
+	}
+	token, err := h.svc.Auth.GenerateToken(payload)
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "error al generar token")
+		return
+	}
+
 	respondJSON(w, http.StatusOK, APIResponse{
 		Success: true,
+		Token:   token,
 		Data:    user,
 		Message: "Datos Actualizados",
 	})
@@ -150,6 +180,7 @@ func (h *Handlers) GetProfessionalProfile(w http.ResponseWriter, r *http.Request
 	experiencia, _ := h.repos.Experiencia.ListByUser(userID)
 	redes, _ := h.repos.Ursociales.ListByUser(userID)
 	agenda, _ := h.repos.Agenda.FindActiveByUser(userID)
+	areas, _ := h.repos.Aasesoria.FindByUser(userID)
 
 	if formacion == nil {
 		formacion = []model.Formacion{}
@@ -157,20 +188,58 @@ func (h *Handlers) GetProfessionalProfile(w http.ResponseWriter, r *http.Request
 	if experiencia == nil {
 		experiencia = []model.Experiencia{}
 	}
+
+	var ciudadObj interface{}
+	if user.IDCiudad != nil {
+		c, err := h.repos.Ciudad.FindByID(*user.IDCiudad)
+		if err == nil {
+			pais, _ := h.repos.Pais.FindByID(c.IDPais)
+			ciudadObj = map[string]interface{}{
+				"pais":      pais,
+				"ciudades":  []model.Ciudad{*c},
+			}
+		}
+	}
+	if ciudadObj == nil {
+		ciudadObj = map[string]interface{}{
+			"pais":     nil,
+			"ciudades": []model.Ciudad{},
+		}
+	}
+
+	var profesionObj interface{}
+	if user.IDProfesion != nil {
+		p, err := h.repos.Profesion.FindByID(*user.IDProfesion)
+		if err == nil {
+			profesionObj = p
+		}
+	}
+
+	perfiles, _ := h.repos.Perfil.ListByUser(userID)
+	if perfiles == nil {
+		perfiles = []model.Perfil{}
+	}
+
 	profile := map[string]interface{}{
-		"id":          user.ID,
-		"nombres":     user.Nombres,
-		"apellidos":   user.Apellidos,
-		"tmovil":      user.TMovil,
-		"tfijo":       user.TFijo,
-		"correo":      user.Correo,
-		"soy":         user.Soy,
-		"idprofesion": user.IDProfesion,
-		"rss":         redes,
-		"foto":        user.Foto,
-		"formacion":   formacion,
-		"experiencia": experiencia,
-		"openAgenda":  agenda,
+		"id":              user.ID,
+		"dni":             user.DNI,
+		"nombres":         user.Nombres,
+		"apellidos":       user.Apellidos,
+		"tmovil":          user.TMovil,
+		"tfijo":           user.TFijo,
+		"correo":          user.Correo,
+		"direccion":       user.Direccion,
+		"ciudad":          ciudadObj,
+		"soy":             user.Soy,
+		"idprofesion":     user.IDProfesion,
+		"profesion":       profesionObj,
+		"rss":             redes,
+		"foto":            user.Foto,
+		"formacion":       formacion,
+		"experiencia":     experiencia,
+		"openAgenda":      agenda,
+		"areas":           areas,
+		"perfilesActivos": perfiles,
 	}
 
 	respondSuccess(w, profile)
@@ -354,4 +423,21 @@ func (h *Handlers) DeleteExperience(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondSuccessMsg(w, "experiencia eliminada")
+}
+
+func (h *Handlers) ListAvailableAreas(w http.ResponseWriter, r *http.Request) {
+	userIDStr := chi.URLParam(r, "id")
+	userID, err := strconv.Atoi(userIDStr)
+	if err != nil {
+		respondError(w, http.StatusBadRequest, "id inválido")
+		return
+	}
+
+	areas, err := h.repos.Aasesoria.FindAvailableByUser(userID)
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "error al listar áreas disponibles")
+		return
+	}
+
+	respondSuccess(w, areas)
 }

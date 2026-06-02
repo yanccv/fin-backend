@@ -22,5 +22,6 @@ type Cita struct {
 
 type HoraSlot struct {
 	Hora    string `json:"hora"`
+	Check   bool   `json:"check"`
 	Ocupado bool   `json:"ocupado"`
 }

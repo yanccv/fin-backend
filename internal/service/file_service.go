@@ -39,10 +39,11 @@ func (s *FileService) SaveUpload(basePath, filename string, reader io.Reader) (s
 		return "", fmt.Errorf("escribir archivo: %w", err)
 	}
 
-	return filepath.Join(basePath, safe), nil
+	return "files/" + filepath.Join(basePath, safe), nil
 }
 
 func (s *FileService) Delete(path string) error {
-	fullPath := filepath.Join(s.cfg.FileUploadPath, path)
+	stripped := strings.TrimPrefix(path, "files/")
+	fullPath := filepath.Join(s.cfg.FileUploadPath, stripped)
 	return os.Remove(fullPath)
 }

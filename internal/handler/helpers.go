@@ -14,7 +14,7 @@ type APIResponse struct {
 	Data    interface{} `json:"data,omitempty"`
 	Message string      `json:"message,omitempty"`
 	Token   string      `json:"token,omitempty"`
-	Total   int         `json:"total,omitempty"`
+	Total   int         `json:"total"`
 }
 
 func respondJSON(w http.ResponseWriter, status int, resp interface{}) {

@@ -46,7 +46,10 @@ func (h *Handlers) ListCountries(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListCities(w http.ResponseWriter, r *http.Request) {
-	paisIDStr := r.URL.Query().Get("idPais")
+	paisIDStr := chi.URLParam(r, "id")
+	if paisIDStr == "" {
+		paisIDStr = r.URL.Query().Get("idPais")
+	}
 	if paisIDStr == "" {
 		respondError(w, http.StatusBadRequest, "idPais requerido")
 		return

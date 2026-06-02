@@ -27,64 +27,79 @@ func (h *Handlers) ListAllCategories(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) CreateCategory(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Categoria string `json:"categoria" validate:"required"`
-	}
-
-	if err := decodeJSON(r, &req); err != nil {
+	var raw map[string]interface{}
+	if err := decodeJSON(r, &raw); err != nil {
 		respondError(w, http.StatusBadRequest, "formato inválido")
 		return
 	}
 
-	if err := validate.Struct(req); err != nil {
-		respondError(w, http.StatusBadRequest, "datos inválidos")
+	categoria, _ := raw["categoria"].(string)
+	if categoria == "" {
+		respondError(w, http.StatusBadRequest, "categoria requerido")
 		return
 	}
+	estatus, _ := extractID(raw["estatus"])
+	if estatus == 0 {
+		estatus = 1
+	}
 
-	existing, err := h.repos.Categoria.FindByNombre(req.Categoria)
+	existing, err := h.repos.Categoria.FindByNombre(categoria)
 	if err == nil && existing != nil {
 		respondError(w, http.StatusConflict, "la categoría ya existe")
 		return
 	}
 
-	cat := &model.Categoria{Nombre: req.Categoria, Estatus: 1}
-	if _, err := h.repos.Categoria.Create(cat); err != nil {
+	cat := &model.Categoria{Nombre: categoria, Estatus: estatus}
+	newID, err := h.repos.Categoria.Create(cat)
+	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al guardar categoría")
 		return
 	}
+	cat.ID = int(newID)
 
-	respondSuccessMsg(w, "Categoría Guardada")
+	respondJSON(w, http.StatusOK, APIResponse{
+		Success: true,
+		Message: "Categoría Guardada",
+		Data:    cat,
+	})
 }
 
 func (h *Handlers) UpdateCategory(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		ID        int    `json:"id" validate:"required"`
-		Categoria string `json:"categoria"`
-		Estatus   int    `json:"estatus"`
-	}
-
-	if err := decodeJSON(r, &req); err != nil {
+	var raw map[string]interface{}
+	if err := decodeJSON(r, &raw); err != nil {
 		respondError(w, http.StatusBadRequest, "formato inválido")
 		return
 	}
 
-	cat, err := h.repos.Categoria.FindByID(req.ID)
+	id, _ := extractID(raw["id"])
+	if id <= 0 {
+		respondError(w, http.StatusBadRequest, "id requerido")
+		return
+	}
+
+	cat, err := h.repos.Categoria.FindByID(id)
 	if err != nil {
 		respondError(w, http.StatusNotFound, "categoría no encontrada")
 		return
 	}
 
-	if req.Categoria != "" {
-		cat.Nombre = req.Categoria
+	if c, ok := raw["categoria"].(string); ok && c != "" {
+		cat.Nombre = c
 	}
-	cat.Estatus = req.Estatus
+	if estatus, ok := extractID(raw["estatus"]); ok {
+		cat.Estatus = estatus
+	}
 
 	if err := h.repos.Categoria.Update(cat); err != nil {
 		respondError(w, http.StatusInternalServerError, "error al actualizar categoría")
 		return
 	}
 
-	respondSuccessMsg(w, "Categoría Actualizada")
+	respondJSON(w, http.StatusOK, APIResponse{
+		Success: true,
+		Message: "Categoría Actualizada",
+		Data:    cat,
+	})
 }
 
 func (h *Handlers) DeleteCategory(w http.ResponseWriter, r *http.Request) {
@@ -147,68 +162,86 @@ func (h *Handlers) ListAllSubcategories(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *Handlers) CreateSubcategory(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Subcategoria string `json:"subcategoria" validate:"required"`
-		IDCategoria  int    `json:"idcategoria" validate:"required"`
-	}
-
-	if err := decodeJSON(r, &req); err != nil {
+	var raw map[string]interface{}
+	if err := decodeJSON(r, &raw); err != nil {
 		respondError(w, http.StatusBadRequest, "formato inválido")
 		return
 	}
 
-	if err := validate.Struct(req); err != nil {
-		respondError(w, http.StatusBadRequest, "datos inválidos")
+	subcategoria, _ := raw["subcategoria"].(string)
+	if subcategoria == "" {
+		respondError(w, http.StatusBadRequest, "subcategoria requerido")
 		return
+	}
+	idcategoria, _ := extractID(raw["idcategoria"])
+	if idcategoria <= 0 {
+		respondError(w, http.StatusBadRequest, "idcategoria requerido")
+		return
+	}
+	estatus, _ := extractID(raw["estatus"])
+	if estatus == 0 {
+		estatus = 1
 	}
 
 	sub := &model.Subcategoria{
-		Subcategoria: req.Subcategoria,
-		IDCategoria:  req.IDCategoria,
-		Estatus:      1,
+		Subcategoria: subcategoria,
+		IDCategoria:  idcategoria,
+		Estatus:      estatus,
 	}
 
-	if _, err := h.repos.Subcategoria.Create(sub); err != nil {
+	newID, err := h.repos.Subcategoria.Create(sub)
+	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al guardar subcategoría")
 		return
 	}
+	sub.ID = int(newID)
 
-	respondSuccessMsg(w, "Subcategoria Guardado")
+	respondJSON(w, http.StatusOK, APIResponse{
+		Success: true,
+		Message: "Subcategoria Guardada",
+		Data:    sub,
+	})
 }
 
 func (h *Handlers) UpdateSubcategory(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		ID           int    `json:"id" validate:"required"`
-		Subcategoria string `json:"subcategoria"`
-		IDCategoria  int    `json:"idcategoria"`
-		Estatus      int    `json:"estatus"`
-	}
-
-	if err := decodeJSON(r, &req); err != nil {
+	var raw map[string]interface{}
+	if err := decodeJSON(r, &raw); err != nil {
 		respondError(w, http.StatusBadRequest, "formato inválido")
 		return
 	}
 
-	sub, err := h.repos.Subcategoria.FindByID(req.ID)
+	id, _ := extractID(raw["id"])
+	if id <= 0 {
+		respondError(w, http.StatusBadRequest, "id requerido")
+		return
+	}
+
+	sub, err := h.repos.Subcategoria.FindByID(id)
 	if err != nil {
 		respondError(w, http.StatusNotFound, "subcategoría no encontrada")
 		return
 	}
 
-	if req.Subcategoria != "" {
-		sub.Subcategoria = req.Subcategoria
+	if c, ok := raw["subcategoria"].(string); ok && c != "" {
+		sub.Subcategoria = c
 	}
-	if req.IDCategoria > 0 {
-		sub.IDCategoria = req.IDCategoria
+	if idc, ok := extractID(raw["idcategoria"]); ok && idc > 0 {
+		sub.IDCategoria = idc
 	}
-	sub.Estatus = req.Estatus
+	if estatus, ok := extractID(raw["estatus"]); ok {
+		sub.Estatus = estatus
+	}
 
 	if err := h.repos.Subcategoria.Update(sub); err != nil {
 		respondError(w, http.StatusInternalServerError, "error al actualizar subcategoría")
 		return
 	}
 
-	respondSuccessMsg(w, "Subcategoria Actualizada")
+	respondJSON(w, http.StatusOK, APIResponse{
+		Success: true,
+		Message: "Subcategoria Actualizada",
+		Data:    sub,
+	})
 }
 
 func (h *Handlers) DeleteSubcategory(w http.ResponseWriter, r *http.Request) {

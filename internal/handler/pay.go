@@ -121,6 +121,7 @@ func (h *Handlers) RegisterPayment(w http.ResponseWriter, r *http.Request) {
 func toMenuPermissionItems(items []struct {
 	IDMenu   int    `json:"idmenu" validate:"required"`
 	Permisos string `json:"permisos"`
+	Permisosp string `json:"permisosp"`
 }) []repository.MenuPermissionItem {
 	result := make([]repository.MenuPermissionItem, len(items))
 	for i, item := range items {
@@ -133,34 +134,17 @@ func toMenuPermissionItems(items []struct {
 }
 
 func (h *Handlers) ListFormattedPrices(w http.ResponseWriter, r *http.Request) {
-	prices, err := h.repos.PublicityPrice.ListActive()
+	prices, err := h.repos.PublicityPrice.ListActiveFormatted()
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar precios")
 		return
 	}
 
-	type formattedPrice struct {
-		ID         int     `json:"id"`
-		Monto      float64 `json:"monto"`
-		MontoFmt   string  `json:"monto_fmt"`
-		Dias       int     `json:"dias"`
-		IDPseccion int     `json:"idpseccion"`
-		Moneda     string  `json:"moneda"`
+	if prices == nil {
+		prices = []model.PublicidadPrecioFormateado{}
 	}
 
-	result := make([]formattedPrice, 0, len(prices))
-	for _, p := range prices {
-		result = append(result, formattedPrice{
-			ID:         p.ID,
-			Monto:      p.Monto,
-			MontoFmt:   fmt.Sprintf("$%.2f", p.Monto),
-			Dias:       p.Dias,
-			IDPseccion: p.IDPseccion,
-			Moneda:     "USD",
-		})
-	}
-
-	respondSuccess(w, result)
+	respondSuccess(w, prices)
 }
 
 func (h *Handlers) SaveProfileMenus(w http.ResponseWriter, r *http.Request) {
@@ -169,12 +153,20 @@ func (h *Handlers) SaveProfileMenus(w http.ResponseWriter, r *http.Request) {
 		Menus    []struct {
 			IDMenu   int    `json:"idmenu" validate:"required"`
 			Permisos string `json:"permisos"`
+			Permisosp string `json:"permisosp"`
 		} `json:"menus" validate:"required"`
 	}
 
 	if err := decodeJSON(r, &req); err != nil {
 		respondError(w, http.StatusBadRequest, "formato inválido")
 		return
+	}
+
+	// The frontend sends permisosp; fall back to permisos
+	for i := range req.Menus {
+		if req.Menus[i].Permisosp != "" {
+			req.Menus[i].Permisos = req.Menus[i].Permisosp
+		}
 	}
 
 	if err := h.repos.Menu.AssignToProfile(req.IDPerfil, toMenuPermissionItems(req.Menus)); err != nil {

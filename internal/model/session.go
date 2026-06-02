@@ -15,6 +15,8 @@ type ChamiloSession struct {
 	AccessEndDate          *time.Time `db:"access_end_date" json:"access_end_date"`
 	NbrCourses             int        `db:"nbr_courses" json:"nbr_courses"`
 	SendSubscriptionNotify int        `db:"send_subscription_notification" json:"send_subscription_notification"`
+	Costo                  float64    `db:"costo" json:"costo"`
+	Image                  string     `db:"image" json:"image"`
 }
 
 type PublishedSession struct {

@@ -7,12 +7,12 @@ import (
 )
 
 func (h *Handlers) ListPublishedSessions(w http.ResponseWriter, r *http.Request) {
-	sessions, err := h.repos.Session.FindPublished()
+	result, err := h.repos.Session.FindPublishedWithCategory()
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar sesiones publicadas")
 		return
 	}
-	respondSuccess(w, sessions)
+	respondSuccess(w, result)
 }
 
 func (h *Handlers) GetSessionsByIDs(w http.ResponseWriter, r *http.Request) {

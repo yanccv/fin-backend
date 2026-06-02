@@ -1,6 +1,8 @@
 package router
 
 import (
+	"net/http"
+
 	"github.com/fin-ai/api/internal/config"
 	"github.com/fin-ai/api/internal/handler"
 	"github.com/fin-ai/api/internal/middleware"
@@ -11,6 +13,8 @@ func Setup(r chi.Router, h *handler.Handlers) {
 	cfg := config.Load()
 	secret := []byte(cfg.JWTSecret)
 
+	r.Handle("/api/files/*", http.StripPrefix("/api/files/", http.FileServer(http.Dir("/uploads"))))
+
 	r.Route("/api", func(api chi.Router) {
 		api.Get("/health", h.Health)
 
@@ -18,6 +22,8 @@ func Setup(r chi.Router, h *handler.Handlers) {
 		api.Post("/usuarios/add", h.RegisterUser)
 		api.Get("/usuarios/perfilProfesional", h.GetProfessionalProfile)
 		api.Get("/usuarios/perfilProfesional/{id}", h.GetProfessionalProfile)
+		api.Get("/usuarios/getAsesores", h.GetAsesores)
+		api.Get("/usuarios/getUserByArea/{id}", h.GetUsersByArea)
 
 		api.Get("/pais/list", h.ListCountries)
 		api.Get("/pais/list/{id}", h.ListCountries)
@@ -79,8 +85,6 @@ func Setup(r chi.Router, h *handler.Handlers) {
 			auth.Put("/usuarios/update", h.UpdateUser)
 			auth.Put("/usuarios/updatepass", h.UpdatePassword)
 			auth.Get("/usuarios/searchUsers", h.SearchUsers)
-			auth.Get("/usuarios/getAsesores", h.GetAsesores)
-			auth.Get("/usuarios/getUserByArea/{id}", h.GetUsersByArea)
 
 			auth.Post("/usuarios/addFormacion", h.AddEducation)
 			auth.Delete("/usuarios/deleteFormacion", h.DeleteEducation)
@@ -139,7 +143,7 @@ func Setup(r chi.Router, h *handler.Handlers) {
 			auth.Post("/rsociales/save", h.SaveSocialNetwork)
 			auth.Post("/rsociales/add", h.SaveSocialNetwork)
 			auth.Post("/rsociales/saveRss", h.SaveSocialNetwork)
-			auth.Post("/rsociales/update", h.UpdateSocialNetwork)
+			auth.Post("/rsociales/update", h.SaveUserSocialLinks)
 			auth.Delete("/rsociales/{id}", h.DeleteSocialNetwork)
 			auth.Delete("/rsociales/deleteRss/{id}", h.DeleteSocialNetwork)
 
@@ -150,6 +154,7 @@ func Setup(r chi.Router, h *handler.Handlers) {
 			auth.Get("/menu/listByUser/{idUsuario}", h.ListMenusByUser)
 
 			auth.Get("/perfiles/userlist/{idUsuario}", h.GetUserProfiles)
+			auth.Get("/aasesoria/available/{id}", h.ListAvailableAreas)
 			auth.Get("/perfiles/list", h.ListProfiles)
 			auth.Get("/perfiles/getMenus/{idPerfil}", h.GetProfileMenus)
 			auth.Post("/perfiles/add", h.SaveProfile)
@@ -192,7 +197,6 @@ func Setup(r chi.Router, h *handler.Handlers) {
 
 			auth.Post("/entes/createfull", h.CreateEntityFull)
 
-			auth.Get("/aasesoria/list", h.ListAdvisoryAreas)
 			auth.Get("/aasesoria/listall", h.ListAllAasesoria)
 			auth.Post("/aasesoria/add", h.SaveAasesoria)
 			auth.Post("/aasesoria/edit", h.SaveAasesoria)
@@ -207,6 +211,7 @@ func Setup(r chi.Router, h *handler.Handlers) {
 			auth.Delete("/publicity-price/{id}", h.DeleteAdPrice)
 			auth.Delete("/publicity-price/delete/{id}", h.DeleteAdPrice)
 			auth.Get("/publicity-price/search", h.SearchPublicityPrices)
+			auth.Get("/publicity-price/list-formatted", h.ListFormattedPrices)
 
 			auth.Post("/tpublicidad", h.CreateAdType)
 			auth.Get("/publicity-type/listall", h.ListAllPublicityTypes)

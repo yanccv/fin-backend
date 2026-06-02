@@ -34,3 +34,15 @@ type LoginResponse struct {
 	Token   string      `json:"token,omitempty"`
 	Message string      `json:"message,omitempty"`
 }
+
+type AsesorConAgenda struct {
+	ID        int            `json:"id"`
+	Nombres   string         `json:"nombres"`
+	Apellidos string         `json:"apellidos"`
+	Agenda    []AgendaDia    `json:"agenda"`
+}
+
+type AgendaDia struct {
+	Fecha string     `json:"fecha"`
+	Horas []HoraSlot `json:"horas"`
+}

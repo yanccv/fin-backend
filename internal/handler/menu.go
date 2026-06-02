@@ -117,18 +117,69 @@ func (h *Handlers) ReorderMenu(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	switch req.Type {
-	case "top":
-		menu.Orden = 1
-	case "up":
-		menu.Orden--
-		if menu.Orden < 1 {
-			menu.Orden = 1
+	isSubMenu := menu.OrdenSM != nil && *menu.OrdenSM > 0
+	allMenus, err := h.repos.Menu.ListAll()
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "error al listar menús")
+		return
+	}
+
+	var group []model.Menu
+	for _, m := range allMenus {
+		m := m
+		isSub := m.OrdenSM != nil && *m.OrdenSM > 0
+		if isSubMenu && isSub && ptrEqual(m.IDPadre, menu.IDPadre) {
+			group = append(group, m)
+		} else if !isSubMenu && !isSub {
+			group = append(group, m)
 		}
-	case "down":
-		menu.Orden++
-	case "bottom":
-		menu.Orden = 999
+	}
+
+	reorderFn := h.repos.Menu.Reorder
+	if isSubMenu {
+		reorderFn = h.repos.Menu.ReorderSub
+	}
+
+	for i, m := range group {
+		if m.ID == menu.ID {
+			switch req.Type {
+			case "top":
+				for j := 0; j < i; j++ {
+					oldVal := group[j].Orden
+					if isSubMenu {
+						group[j].OrdenSM = &oldVal
+					}
+					group[j].Orden++
+					_ = reorderFn(group[j].ID, group[j].Orden)
+				}
+				menu.Orden = 1
+			case "up":
+				if i > 0 {
+					prevOrden := group[i-1].Orden
+					group[i-1].Orden = menu.Orden
+					_ = reorderFn(group[i-1].ID, group[i-1].Orden)
+					menu.Orden = prevOrden
+				}
+			case "down":
+				if i < len(group)-1 {
+					nextOrden := group[i+1].Orden
+					group[i+1].Orden = menu.Orden
+					_ = reorderFn(group[i+1].ID, group[i+1].Orden)
+					menu.Orden = nextOrden
+				}
+			case "bottom":
+				for j := i + 1; j < len(group); j++ {
+					oldVal := group[j].Orden
+					if isSubMenu {
+						group[j].OrdenSM = &oldVal
+					}
+					group[j].Orden--
+					_ = reorderFn(group[j].ID, group[j].Orden)
+				}
+				menu.Orden = len(group)
+			}
+			break
+		}
 	}
 
 	if err := h.repos.Menu.Update(menu); err != nil {
@@ -136,7 +187,23 @@ func (h *Handlers) ReorderMenu(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	respondSuccessMsg(w, "Menú Reordenado")
+	menus, err := h.repos.Menu.ListAll()
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "error al listar menús")
+		return
+	}
+
+	respondSuccess(w, menus)
+}
+
+func ptrEqual(a, b *int) bool {
+	if a == nil && b == nil {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return *a == *b
 }
 
 func (h *Handlers) ListMenusByUser(w http.ResponseWriter, r *http.Request) {

@@ -35,7 +35,7 @@ func (r *AasesoriaRepository) FindByID(id int) (*model.Aasesoria, error) {
 }
 
 func (r *AasesoriaRepository) Create(a *model.Aasesoria) (int64, error) {
-	result, err := r.db.Exec("INSERT INTO aasesoria (area, estatus) VALUES (?, ?)", a.Aasesoria, a.Estatus)
+	result, err := r.db.Exec("INSERT INTO aasesoria (area, estatus) VALUES (?, ?)", a.Area, a.Estatus)
 	if err != nil {
 		return 0, err
 	}
@@ -43,8 +43,32 @@ func (r *AasesoriaRepository) Create(a *model.Aasesoria) (int64, error) {
 }
 
 func (r *AasesoriaRepository) Update(a *model.Aasesoria) error {
-	_, err := r.db.Exec("UPDATE aasesoria SET area = ?, estatus = ? WHERE id = ?", a.Aasesoria, a.Estatus, a.ID)
+	_, err := r.db.Exec("UPDATE aasesoria SET area = ?, estatus = ? WHERE id = ?", a.Area, a.Estatus, a.ID)
 	return err
+}
+
+func (r *AasesoriaRepository) FindAvailableByUser(userID int) ([]model.Aasesoria, error) {
+	var items []model.Aasesoria
+	err := r.db.Select(&items,
+		`SELECT a.id, a.area, a.estatus
+		 FROM aasesoria a
+		 WHERE a.estatus = 1
+		 AND a.id NOT IN (
+		     SELECT au.idaasesoria FROM asesoria_usuario au WHERE au.idusuario = ?
+		 )
+		 ORDER BY a.area`, userID)
+	return items, err
+}
+
+func (r *AasesoriaRepository) FindByUser(userID int) ([]model.Aasesoria, error) {
+	var items []model.Aasesoria
+	err := r.db.Select(&items,
+		`SELECT a.id, a.area, a.estatus
+		 FROM aasesoria a
+		 INNER JOIN asesoria_usuario au ON au.idaasesoria = a.id
+		 WHERE au.idusuario = ? AND a.estatus = 1
+		 ORDER BY a.area`, userID)
+	return items, err
 }
 
 func (r *AasesoriaRepository) SoftDelete(id int) error {

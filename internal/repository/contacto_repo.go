@@ -15,8 +15,8 @@ func NewContactoRepository(db *sqlx.DB) *ContactoRepository {
 
 func (r *ContactoRepository) Create(c *model.Contacto) (int64, error) {
 	result, err := r.db.Exec(
-		"INSERT INTO contactos (nombres, correo, telefono, mensaje, fregistro) VALUES (?, ?, ?, ?, NOW())",
-		c.Nombres, c.Correo, c.Telefono, c.Mensaje)
+		"INSERT INTO contactos (nombre, correo, phone, mensaje, send_at) VALUES (?, ?, ?, ?, NOW())",
+		c.Nombre, c.Correo, c.Phone, c.Mensaje)
 	if err != nil {
 		return 0, err
 	}

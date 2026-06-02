@@ -30,6 +30,7 @@ type TokenPayload struct {
 	Correo    string `json:"correo"`
 	Nombres   string `json:"nombres"`
 	Apellidos string `json:"apellidos"`
+	Foto      string `json:"foto,omitempty"`
 }
 
 func (s *AuthService) Login(email, password string) (string, *TokenPayload, error) {
@@ -48,6 +49,7 @@ func (s *AuthService) Login(email, password string) (string, *TokenPayload, erro
 		Correo:    user.Correo,
 		Nombres:   user.Nombres,
 		Apellidos: user.Apellidos,
+		Foto:      user.Foto,
 	}
 
 	token, err := s.GenerateToken(payload)
@@ -71,6 +73,7 @@ func (s *AuthService) GenerateToken(payload *TokenPayload) (string, error) {
 		"correo":    payload.Correo,
 		"nombres":   payload.Nombres,
 		"apellidos": payload.Apellidos,
+		"foto":      payload.Foto,
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString(s.secret)

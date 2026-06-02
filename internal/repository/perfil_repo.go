@@ -60,14 +60,17 @@ func (r *PerfilRepository) GetMenus(profileID int) ([]model.Menu, error) {
 	var menus []model.Menu
 	err := r.db.Select(&menus, `
 		SELECT
-			m.id,
+			up.id AS id,
+			m.id AS idmenu,
 			m.caption AS nombre,
 			COALESCE(m.link, '') AS link,
 			m.padre AS idpadre,
-			m.ordenm AS orden,
-			COALESCE(m.estatus, 0) AS estatus
+			COALESCE(m.ordenm, 0) AS ordenm,
+			m.ordensm,
+			COALESCE(m.estatus, 0) AS estatus,
+			COALESCE(up.permisos, '[]') AS permisosp
 		FROM menu m
 		INNER JOIN uperfiles up ON up.idmenu = m.id AND up.estatus = 1
-		WHERE up.idperfil = ? ORDER BY m.ordenm`, profileID)
+		WHERE up.idperfil = ? ORDER BY m.ordenm, COALESCE(m.ordensm, 0) ASC`, profileID)
 	return menus, err
 }

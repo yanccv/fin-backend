@@ -31,10 +31,10 @@ func (h *Handlers) SubmitContact(w http.ResponseWriter, r *http.Request) {
 	}
 
 	contacto := &model.Contacto{
-		Nombres:  req.Nombres,
-		Correo:   req.Correo,
-		Telefono: req.Telefono,
-		Mensaje:  req.Mensaje,
+		Nombre:  req.Nombres,
+		Correo:  req.Correo,
+		Phone:   req.Telefono,
+		Mensaje: req.Mensaje,
 	}
 
 	if _, err := h.repos.Contacto.Create(contacto); err != nil {
@@ -73,7 +73,7 @@ func (h *Handlers) Subscribe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	suscrito := &model.Suscrito{Correo: req.Correo}
-	if _, err := h.repos.Suscripcion.Create(suscrito); err != nil {
+	if err := h.repos.Suscripcion.Create(suscrito); err != nil {
 		respondError(w, http.StatusInternalServerError, "error al suscribir")
 		return
 	}

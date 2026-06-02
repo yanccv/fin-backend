@@ -66,7 +66,7 @@ func (r *PublicidadRepository) FindByID(id int) (*model.Publicidad, error) {
 func (r *PublicidadRepository) Create(ad *model.Publicidad) (int64, error) {
 	result, err := r.db.Exec(`
 		INSERT INTO publicidad (titulo, subtitulo, info, link, contacto, dias, estatus, idsubcategoria, idppublicidad, idusuario, fregistro)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?,0), ?, ?, NOW())`,
 		ad.Titulo, ad.Subtitulo, ad.Info, ad.Link, ad.Contacto, ad.Dias, ad.Estatus, ad.IDSubcategoria, ad.IDPpublicidad, ad.IDUsuario)
 	if err != nil {
 		return 0, err
@@ -76,7 +76,7 @@ func (r *PublicidadRepository) Create(ad *model.Publicidad) (int64, error) {
 
 func (r *PublicidadRepository) Update(ad *model.Publicidad) error {
 	_, err := r.db.Exec(`
-		UPDATE publicidad SET titulo=?, subtitulo=?, info=?, link=?, contacto=?, dias=?, estatus=?, idsubcategoria=?, idppublicidad=?
+		UPDATE publicidad SET titulo=?, subtitulo=?, info=?, link=?, contacto=?, dias=?, estatus=?, idsubcategoria=NULLIF(?,0), idppublicidad=?
 		WHERE id=?`,
 		ad.Titulo, ad.Subtitulo, ad.Info, ad.Link, ad.Contacto, ad.Dias, ad.Estatus, ad.IDSubcategoria, ad.IDPpublicidad, ad.ID)
 	return err
@@ -96,6 +96,27 @@ type SearchResult struct {
 	Ads        []model.Publicidad `json:"ads"`
 	Total      int                `json:"total"`
 	TotalPages int                `json:"totalPages"`
+}
+
+type AdUploadConstraints struct {
+	MaxFiles    int `db:"maxfiles"`
+	MaxWidth    int `db:"maxwidth"`
+	MaxHeight   int `db:"maxheight"`
+	MaxWeightMB int `db:"maxweightmb"`
+}
+
+func (r *PublicidadRepository) GetUploadConstraints(adID int) (*AdUploadConstraints, error) {
+	var c AdUploadConstraints
+	err := r.db.Get(&c, `
+		SELECT t.maxfiles, t.maxwidth, t.maxheight, t.maxweightmb
+		FROM publicidad a
+		JOIN ppublicidad p ON p.id = a.idppublicidad
+		JOIN tpublicidad t ON t.id = p.idtpublicidad
+		WHERE a.id = ?`, adID)
+	if err != nil {
+		return nil, err
+	}
+	return &c, nil
 }
 
 func (r *PublicidadRepository) Search(page, numRows int, searchPhrase string) (*SearchResult, error) {

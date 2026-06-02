@@ -54,14 +54,14 @@ func Load() *Config {
 		ReadTimeout: time.Duration(getEnvInt("READ_TIMEOUT_SECONDS", 30)) * time.Second,
 
 		DBFin: DBConfig{
-			Host:     getEnv("DB_FIN_HOST", "fin-db"),
+			Host:     getEnv("DB_FIN_HOST", "finai-db"),
 			Port:     getEnv("DB_FIN_PORT", "3306"),
 			User:     getEnv("DB_FIN_USER", "root"),
 			Password: getEnv("DB_FIN_PASSWORD", ""),
 			DBName:   getEnv("DB_FIN_NAME", "fin"),
 		},
 		DBChamilo: DBConfig{
-			Host:     getEnv("DB_CHAMILO_HOST", "fin-db"),
+			Host:     getEnv("DB_CHAMILO_HOST", "finai-db"),
 			Port:     getEnv("DB_CHAMILO_PORT", "3306"),
 			User:     getEnv("DB_CHAMILO_USER", "root"),
 			Password: getEnv("DB_CHAMILO_PASSWORD", ""),

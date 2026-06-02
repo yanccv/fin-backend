@@ -68,6 +68,7 @@ func (r *UrsocialesRepository) ListByUser(userID int) ([]RsocialeWithURL, error)
 		`SELECT r.*, COALESCE(u.url, '') as url
 		 FROM rsociales r
 		 LEFT JOIN ursociales u ON u.idrsocial = r.id AND u.idusuario = ? AND u.estatus = 1
+		 WHERE r.estatus = 1
 		 ORDER BY r.nombre`, userID)
 	return items, err
 }
