@@ -3,7 +3,7 @@ services:
     name: fin-api
     runtime: go
     plan: free
-    rootDir: backend
+    rootDir: .
     buildCommand: go build -o app -ldflags="-s -w" ./cmd/api/
     startCommand: ./app
     healthCheckPath: /api/health
