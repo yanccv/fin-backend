@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -20,7 +21,9 @@ func (h *Handlers) ListSocialNetworks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	redes, err := h.repos.Ursociales.ListByUser(userID)
+	ctx := r.Context()
+
+	redes, err := h.repos.Ursociales.FindByUser(ctx, userID)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar redes sociales")
 		return
@@ -53,49 +56,59 @@ func (h *Handlers) SaveUserSocialLinks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	ctx := r.Context()
+
 	for _, item := range req {
 		if len(item.URL) == 0 {
 			continue
 		}
 		u := item.URL[0]
 		if u.URL == "" {
-			h.repos.Ursociales.Delete(claims.ID, u.IDRsocial)
+			if err := h.repos.Ursociales.Delete(ctx, claims.ID, u.IDRsocial); err != nil {
+				slog.Warn("eliminar red social", "error", err)
+			}
 			continue
 		}
-		h.repos.Ursociales.Upsert(claims.ID, u.IDRsocial, u.URL)
+		if err := h.repos.Ursociales.Upsert(ctx, claims.ID, u.IDRsocial, u.URL); err != nil {
+			slog.Warn("actualizar red social", "error", err)
+		}
 	}
 
 	respondSuccessMsg(w, "Redes sociales actualizadas")
 }
 
 func (h *Handlers) SaveSocialNetwork(w http.ResponseWriter, r *http.Request) {
-	var raw map[string]interface{}
-	if err := decodeJSON(r, &raw); err != nil {
+	var req struct {
+		ID      int    `json:"id"`
+		Nombre  string `json:"nombre" validate:"required,max=100"`
+		Icon    string `json:"icon,omitempty" validate:"omitempty,max=100"`
+		Estatus int    `json:"estatus"`
+	}
+
+	if err := decodeJSON(r, &req); err != nil {
 		respondError(w, http.StatusBadRequest, "formato inválido")
 		return
 	}
 
-	nombre, _ := raw["nombre"].(string)
-	if nombre == "" {
-		respondError(w, http.StatusBadRequest, "nombre requerido")
+	if err := validate.Struct(req); err != nil {
+		handleValidationError(w, err)
 		return
 	}
-	icon, _ := raw["icon"].(string)
-	estatus, _ := extractID(raw["estatus"])
-	id, _ := extractID(raw["id"])
 
-	if id > 0 {
-		existing, err := h.repos.Rsociales.FindByID(id)
+	ctx := r.Context()
+
+	if req.ID > 0 {
+		existing, err := h.repos.Rsociales.FindByID(ctx, req.ID)
 		if err != nil {
 			respondError(w, http.StatusNotFound, "red social no encontrada")
 			return
 		}
-		existing.Nombre = nombre
-		existing.Estatus = estatus
-		if icon != "" {
-			existing.Icon = icon
+		existing.Nombre = req.Nombre
+		existing.Estatus = req.Estatus
+		if req.Icon != "" {
+			existing.Icon = req.Icon
 		}
-		if err := h.repos.Rsociales.Update(existing); err != nil {
+		if err := h.repos.Rsociales.Update(ctx, existing); err != nil {
 			respondError(w, http.StatusInternalServerError, "error al actualizar red social")
 			return
 		}
@@ -106,11 +119,11 @@ func (h *Handlers) SaveSocialNetwork(w http.ResponseWriter, r *http.Request) {
 		})
 	} else {
 		rs := &model.Rsociale{
-			Nombre:  nombre,
-			Estatus: estatus,
-			Icon:    icon,
+			Nombre:  req.Nombre,
+			Estatus: req.Estatus,
+			Icon:    req.Icon,
 		}
-		newID, err := h.repos.Rsociales.Create(rs)
+		newID, err := h.repos.Rsociales.Create(ctx, rs)
 		if err != nil {
 			respondError(w, http.StatusInternalServerError, "error al guardar red social")
 			return
@@ -132,7 +145,9 @@ func (h *Handlers) DeleteSocialNetwork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.repos.Rsociales.Delete(id); err != nil {
+	ctx := r.Context()
+
+	if err := h.repos.Rsociales.Delete(ctx, id); err != nil {
 		respondError(w, http.StatusInternalServerError, "error al eliminar red social")
 		return
 	}

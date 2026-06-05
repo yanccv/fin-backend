@@ -1,6 +1,9 @@
 package repository
 
 import (
+	"context"
+	"fmt"
+
 	"github.com/fin-ai/api/internal/model"
 	"github.com/jmoiron/sqlx"
 )
@@ -13,10 +16,13 @@ func NewEstadoRepository(db *sqlx.DB) *EstadoRepository {
 	return &EstadoRepository{db: db}
 }
 
-func (r *EstadoRepository) ListByCountry(countryID int) ([]model.Estado, error) {
+func (r *EstadoRepository) ListByCountry(ctx context.Context, countryID int) ([]model.Estado, error) {
 	var items []model.Estado
-	err := r.db.Select(&items, "SELECT id, estado, idpais FROM estados WHERE idpais = ? AND estatus = 1 ORDER BY estado", countryID)
-	return items, err
+	err := r.db.SelectContext(ctx, &items, "SELECT id, estado, idpais FROM estados WHERE idpais = ? AND estatus = 1 ORDER BY estado", countryID)
+	if err != nil {
+		return nil, fmt.Errorf("listar estados por pais: %w", err)
+	}
+	return items, nil
 }
 
 type PermisoRepository struct {
@@ -27,25 +33,34 @@ func NewPermisoRepository(db *sqlx.DB) *PermisoRepository {
 	return &PermisoRepository{db: db}
 }
 
-func (r *PermisoRepository) ListByProfile(profileID int) ([]model.Permiso, error) {
+func (r *PermisoRepository) ListByProfile(ctx context.Context, profileID int) ([]model.Permiso, error) {
 	var items []model.Permiso
-	err := r.db.Select(&items, "SELECT id, permiso, idperfil FROM permisos WHERE idperfil = ? ORDER BY permiso", profileID)
-	return items, err
+	err := r.db.SelectContext(ctx, &items, "SELECT id, permiso, idperfil FROM permisos WHERE idperfil = ? ORDER BY permiso", profileID)
+	if err != nil {
+		return nil, fmt.Errorf("listar permisos por perfil: %w", err)
+	}
+	return items, nil
 }
 
-func (r *PermisoRepository) Upsert(profileID int, permisos []string) error {
-	tx, err := r.db.Beginx()
+func (r *PermisoRepository) Upsert(ctx context.Context, profileID int, permisos []string) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
-		return err
+		return fmt.Errorf("iniciar transaccion: %w", err)
 	}
 	defer tx.Rollback()
 
-	_, _ = tx.Exec("DELETE FROM permisos WHERE idperfil = ?", profileID)
+	_, err = tx.ExecContext(ctx, "DELETE FROM permisos WHERE idperfil = ?", profileID)
+	if err != nil {
+		return fmt.Errorf("eliminar permisos existentes: %w", err)
+	}
 	for _, p := range permisos {
-		_, err = tx.Exec("INSERT INTO permisos (permiso, idperfil) VALUES (?, ?)", p, profileID)
+		_, err = tx.ExecContext(ctx, "INSERT INTO permisos (permiso, idperfil) VALUES (?, ?)", p, profileID)
 		if err != nil {
-			return err
+			return fmt.Errorf("insertar permiso: %w", err)
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("confirmar transaccion: %w", err)
+	}
+	return nil
 }

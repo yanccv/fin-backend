@@ -21,7 +21,9 @@ func (h *Handlers) ListActiveAgenda(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	agendas, err := h.repos.Agenda.FindActiveByUser(userID)
+	ctx := r.Context()
+
+	agendas, err := h.repos.Agenda.FindActiveByUser(ctx, userID)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al obtener agenda")
 		return
@@ -49,15 +51,22 @@ func (h *Handlers) AddAgendaDates(w http.ResponseWriter, r *http.Request) {
 
 	var req struct {
 		Fechas []struct {
-			Fecha string         `json:"fecha"`
-			Horas []model.HoraSlot `json:"horas"`
-		} `json:"fechas"`
+			Fecha string          `json:"fecha" validate:"required"`
+			Horas []model.HoraSlot `json:"horas" validate:"required,min=1"`
+		} `json:"fechas" validate:"required,min=1"`
 	}
 
 	if err := decodeJSON(r, &req); err != nil {
 		respondError(w, http.StatusBadRequest, "formato inválido")
 		return
 	}
+
+	if err := validate.Struct(req); err != nil {
+		handleValidationError(w, err)
+		return
+	}
+
+	ctx := r.Context()
 
 	for _, f := range req.Fechas {
 		fechaStr := f.Fecha
@@ -71,7 +80,7 @@ func (h *Handlers) AddAgendaDates(w http.ResponseWriter, r *http.Request) {
 
 		// Find existing record to preserve horas with ocupado=true
 		var merged []model.HoraSlot
-		existing, _ := h.repos.Agenda.FindByUserAndDate(userID, fecha)
+		existing, _ := h.repos.Agenda.FindByUserAndDate(ctx, userID, fecha)
 		if existing != nil {
 			var existingHoras []model.HoraSlot
 			if err := json.Unmarshal([]byte(existing.Horas), &existingHoras); err == nil {
@@ -98,7 +107,7 @@ func (h *Handlers) AddAgendaDates(w http.ResponseWriter, r *http.Request) {
 		}
 
 		horasBytes, _ := json.Marshal(merged)
-		if err := h.repos.Agenda.Upsert(&model.Agenda{
+		if err := h.repos.Agenda.Upsert(ctx, &model.Agenda{
 			IDUsuario: userID,
 			Fecha:     fecha,
 			Horas:     string(horasBytes),
@@ -127,11 +136,13 @@ func (h *Handlers) BookAppointment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := validate.Struct(req); err != nil {
-		respondError(w, http.StatusBadRequest, "datos inválidos")
+		handleValidationError(w, err)
 		return
 	}
 
-	_, err := h.repos.Agenda.FindByID(req.IDAgenda)
+	ctx := r.Context()
+
+	_, err := h.repos.Agenda.FindByID(ctx, req.IDAgenda)
 	if err != nil {
 		respondError(w, http.StatusNotFound, "agenda no encontrada")
 		return
@@ -146,7 +157,7 @@ func (h *Handlers) BookAppointment(w http.ResponseWriter, r *http.Request) {
 		Estatus:  1,
 	}
 
-	if _, err := h.repos.Agenda.CreateCita(cita); err != nil {
+	if _, err := h.repos.Agenda.CreateCita(ctx, cita); err != nil {
 		respondError(w, http.StatusInternalServerError, "error al agendar cita")
 		return
 	}

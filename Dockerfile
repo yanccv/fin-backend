@@ -14,6 +14,8 @@ FROM alpine:3.21
 RUN apk add --no-cache ca-certificates wget
 
 COPY --from=builder /app /app
+RUN mkdir -p /uploads
+RUN chmod -R 777 /uploads
 
 EXPOSE 8080
 

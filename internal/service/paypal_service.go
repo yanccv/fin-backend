@@ -16,7 +16,7 @@ func NewPayPalService(cfg *config.Config) *PayPalService {
 	return &PayPalService{cfg: cfg}
 }
 
-func (s *PayPalService) CreatePayment(amount float64, returnURL, cancelURL string) (string, string, error) {
+func (s *PayPalService) CreatePayment(ctx context.Context, amount float64, returnURL, cancelURL string) (string, string, error) {
 	apiBase := paypal.APIBaseLive
 	if s.cfg.PayPalMode == "sandbox" {
 		apiBase = paypal.APIBaseSandBox
@@ -28,7 +28,7 @@ func (s *PayPalService) CreatePayment(amount float64, returnURL, cancelURL strin
 	}
 
 	order, err := client.CreateOrder(
-		context.Background(),
+		ctx,
 		string(paypal.OrderIntentCapture),
 		[]paypal.PurchaseUnitRequest{
 			{
@@ -60,7 +60,7 @@ func (s *PayPalService) CreatePayment(amount float64, returnURL, cancelURL strin
 	return order.ID, approvalURL, nil
 }
 
-func (s *PayPalService) CapturePayment(orderID string) (string, error) {
+func (s *PayPalService) CapturePayment(ctx context.Context, orderID string) (string, error) {
 	apiBase := paypal.APIBaseLive
 	if s.cfg.PayPalMode == "sandbox" {
 		apiBase = paypal.APIBaseSandBox
@@ -71,7 +71,7 @@ func (s *PayPalService) CapturePayment(orderID string) (string, error) {
 		return "", fmt.Errorf("paypal client: %w", err)
 	}
 
-	capture, err := client.CaptureOrder(context.Background(), orderID, paypal.CaptureOrderRequest{})
+	capture, err := client.CaptureOrder(ctx, orderID, paypal.CaptureOrderRequest{})
 	if err != nil {
 		return "", fmt.Errorf("paypal capture order: %w", err)
 	}

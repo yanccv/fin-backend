@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"testing"
 
 	"github.com/fin-ai/api/internal/config"
@@ -26,15 +27,15 @@ func TestHashPassword(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			hash, err := svc.HashPassword(tt.password)
+			hash, err := svc.HashPassword(context.Background(), tt.password)
 			assert.NoError(t, err)
 			assert.NotEmpty(t, hash)
 			assert.NotEqual(t, tt.password, hash)
 
-			err = svc.VerifyPassword(tt.password, hash)
+			err = svc.VerifyPassword(context.Background(), tt.password, hash)
 			assert.NoError(t, err)
 
-			err = svc.VerifyPassword("wrong-password", hash)
+			err = svc.VerifyPassword(context.Background(), "wrong-password", hash)
 			assert.Error(t, err)
 		})
 	}
@@ -54,7 +55,7 @@ func TestGenerateToken(t *testing.T) {
 		Apellidos: "Pérez",
 	}
 
-	token, err := svc.GenerateToken(payload)
+	token, err := svc.GenerateToken(context.Background(), payload)
 	assert.NoError(t, err)
 	assert.NotEmpty(t, token)
 }
@@ -67,8 +68,8 @@ func TestGenerateToken_DifferentSecrets(t *testing.T) {
 	svc1 := NewAuthService(&config.Config{JWTSecret: "secret1", JWTExpiry: 3600}, nil)
 	svc2 := NewAuthService(&config.Config{JWTSecret: "secret2", JWTExpiry: 3600}, nil)
 
-	token1, _ := svc1.GenerateToken(payload)
-	token2, _ := svc2.GenerateToken(payload)
+	token1, _ := svc1.GenerateToken(context.Background(), payload)
+	token2, _ := svc2.GenerateToken(context.Background(), payload)
 
 	assert.NotEqual(t, token1, token2, "tokens with different secrets must differ")
 }
@@ -87,7 +88,7 @@ func TestTokenPayload_RoundTrip(t *testing.T) {
 		Apellidos: "García",
 	}
 
-	token, err := svc.GenerateToken(payload)
+	token, err := svc.GenerateToken(context.Background(), payload)
 	assert.NoError(t, err)
 
 	user := model.Usuario{

@@ -1,7 +1,9 @@
 package middleware
 
 import (
+	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -62,13 +64,24 @@ func (rl *RateLimiter) Allow(ip string) bool {
 	return entry.count <= rl.maxRPS
 }
 
+func clientIP(r *http.Request) string {
+	ip := r.RemoteAddr
+	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
+		parts := strings.Split(fwd, ",")
+		if candidate := strings.TrimSpace(parts[0]); net.ParseIP(candidate) != nil {
+			ip = candidate
+		}
+	}
+	if host, _, err := net.SplitHostPort(ip); err == nil {
+		return host
+	}
+	return ip
+}
+
 func RateLimit(rl *RateLimiter) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ip := r.RemoteAddr
-			if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-				ip = fwd
-			}
+			ip := clientIP(r)
 
 			if !rl.Allow(ip) {
 				w.Header().Set("Retry-After", "1")

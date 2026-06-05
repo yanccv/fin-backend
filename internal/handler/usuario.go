@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,7 +14,8 @@ import (
 )
 
 func (h *Handlers) ListUsers(w http.ResponseWriter, r *http.Request) {
-	users, err := h.repos.Usuarios.Search()
+	ctx := r.Context()
+	users, err := h.repos.Usuarios.Search(ctx)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar usuarios")
 		return
@@ -30,12 +32,12 @@ func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 
 	var req struct {
 		ID              int    `json:"id"`
-		DNI             string `json:"dni,omitempty"`
-		Nombres         string `json:"nombres,omitempty"`
-		Apellidos       string `json:"apellidos,omitempty"`
-		Correo          string `json:"correo,omitempty"`
-		TMovil          string `json:"tmovil,omitempty"`
-		TFijo           string `json:"tfijo,omitempty"`
+		DNI             string `json:"dni,omitempty" validate:"omitempty,max=20"`
+		Nombres         string `json:"nombres,omitempty" validate:"omitempty,max=30,name"`
+		Apellidos       string `json:"apellidos,omitempty" validate:"omitempty,max=30,name"`
+		Correo          string `json:"correo,omitempty" validate:"omitempty,max=80,email"`
+		TMovil          string `json:"tmovil,omitempty" validate:"omitempty,max=22"`
+		TFijo           string `json:"tfijo,omitempty" validate:"omitempty,max=22"`
 		Soy             string `json:"soy,omitempty"`
 		Ciudad          string `json:"ciudad,omitempty"`
 		Direccion       string `json:"direccion,omitempty"`
@@ -56,7 +58,14 @@ func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := h.repos.Usuarios.FindByID(req.ID)
+	if err := validate.Struct(req); err != nil {
+		handleValidationError(w, err)
+		return
+	}
+
+	ctx := r.Context()
+
+	user, err := h.repos.Usuarios.FindByID(ctx, req.ID)
 	if err != nil {
 		respondError(w, http.StatusNotFound, "usuario no encontrado")
 		return
@@ -96,15 +105,15 @@ func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		user.IDProfesion = req.IDProfesion
 	}
 
-	if err := h.repos.Usuarios.Update(user); err != nil {
+	if err := h.repos.Usuarios.Update(ctx, user); err != nil {
 		respondError(w, http.StatusInternalServerError, "error al actualizar usuario")
 		return
 	}
 
 	if req.Clave != "" && req.Clave == req.RClave {
-		hash, err := h.svc.Auth.HashPassword(req.Clave)
+		hash, err := h.svc.Auth.HashPassword(ctx, req.Clave)
 		if err == nil {
-			h.repos.Usuarios.UpdatePassword(req.ID, hash)
+			h.repos.Usuarios.UpdatePassword(ctx, req.ID, hash)
 		}
 	}
 
@@ -113,7 +122,7 @@ func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		for i, p := range req.PerfilesActivos {
 			profileIDs[i] = p.ID
 		}
-		if err := h.repos.Usuarios.AssignProfiles(req.ID, profileIDs); err != nil {
+		if err := h.repos.Usuarios.AssignProfiles(ctx, req.ID, profileIDs); err != nil {
 			respondError(w, http.StatusInternalServerError, "error al asignar perfiles")
 			return
 		}
@@ -124,7 +133,7 @@ func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		for i, a := range req.Areas {
 			areaIDs[i] = a.ID
 		}
-		if err := h.repos.Usuarios.AssignAreas(req.ID, areaIDs); err != nil {
+		if err := h.repos.Usuarios.AssignAreas(ctx, req.ID, areaIDs); err != nil {
 			respondError(w, http.StatusInternalServerError, "error al asignar áreas de asesoría")
 			return
 		}
@@ -139,7 +148,7 @@ func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 			Apellidos: user.Apellidos,
 			Foto:      user.Foto,
 		}
-		token, err := h.svc.Auth.GenerateToken(payload)
+		token, err := h.svc.Auth.GenerateToken(ctx, payload)
 		if err != nil {
 			respondError(w, http.StatusInternalServerError, "error al generar token")
 			return
@@ -160,6 +169,8 @@ func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) GetProfessionalProfile(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
 	userIDStr := chi.URLParam(r, "id")
 	if userIDStr == "" {
 		userIDStr = r.URL.Query().Get("id")
@@ -182,17 +193,17 @@ func (h *Handlers) GetProfessionalProfile(w http.ResponseWriter, r *http.Request
 		userID = claims.ID
 	}
 
-	user, err := h.repos.Usuarios.FindByID(userID)
+	user, err := h.repos.Usuarios.FindByID(ctx, userID)
 	if err != nil {
 		respondError(w, http.StatusNotFound, "usuario no encontrado")
 		return
 	}
 
-	formacion, _ := h.repos.Formacion.ListByUser(userID)
-	experiencia, _ := h.repos.Experiencia.ListByUser(userID)
-	redes, _ := h.repos.Ursociales.ListByUser(userID)
-	agenda, _ := h.repos.Agenda.FindActiveByUser(userID)
-	areas, _ := h.repos.Aasesoria.FindByUser(userID)
+	formacion, _ := h.repos.Formacion.FindByUser(ctx, userID)
+	experiencia, _ := h.repos.Experiencia.FindByUser(ctx, userID)
+	redes, _ := h.repos.Ursociales.FindByUser(ctx, userID)
+	agenda, _ := h.repos.Agenda.FindActiveByUser(ctx, userID)
+	areas, _ := h.repos.Aasesoria.FindByUser(ctx, userID)
 
 	if formacion == nil {
 		formacion = []model.Formacion{}
@@ -203,9 +214,9 @@ func (h *Handlers) GetProfessionalProfile(w http.ResponseWriter, r *http.Request
 
 	var ciudadObj interface{}
 	if user.IDCiudad != nil {
-		c, err := h.repos.Ciudad.FindByID(*user.IDCiudad)
+		c, err := h.repos.Ciudad.FindByID(ctx, *user.IDCiudad)
 		if err == nil {
-			pais, _ := h.repos.Pais.FindByID(c.IDPais)
+			pais, _ := h.repos.Pais.FindByID(ctx, c.IDPais)
 			ciudadObj = map[string]interface{}{
 				"pais":      pais,
 				"ciudades":  []model.Ciudad{*c},
@@ -221,13 +232,13 @@ func (h *Handlers) GetProfessionalProfile(w http.ResponseWriter, r *http.Request
 
 	var profesionObj interface{}
 	if user.IDProfesion != nil {
-		p, err := h.repos.Profesion.FindByID(*user.IDProfesion)
+		p, err := h.repos.Profesion.FindByID(ctx, *user.IDProfesion)
 		if err == nil {
 			profesionObj = p
 		}
 	}
 
-	perfiles, _ := h.repos.Perfil.ListByUser(userID)
+	perfiles, _ := h.repos.Perfil.FindByUser(ctx, userID)
 	if perfiles == nil {
 		perfiles = []model.Perfil{}
 	}
@@ -269,15 +280,21 @@ func (h *Handlers) SaveProfessionalProfile(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	ctx := r.Context()
 	userID := claims.ID
 
 	file, header, err := r.FormFile("foto")
 	if err == nil {
 		defer file.Close()
-		path, err := h.svc.File.SaveUpload("usuarios/fotos", header.Filename, file)
+		path, err := h.svc.File.SaveUpload(ctx, "usuarios/fotos", header.Filename, file)
 		if err == nil {
-			h.repos.Usuarios.FindByID(userID)
-			// actualizar foto
+			user, err := h.repos.Usuarios.FindByID(ctx, userID)
+			if err == nil {
+				user.Foto = path
+				if err := h.repos.Usuarios.Update(ctx, user); err != nil {
+					slog.Warn("actualizar foto usuario", "userID", userID, "error", err)
+				}
+			}
 		}
 		_ = path
 	}
@@ -286,11 +303,15 @@ func (h *Handlers) SaveProfessionalProfile(w http.ResponseWriter, r *http.Reques
 	if estudiosJSON != "" {
 		var estudios []model.Formacion
 		if err := json.Unmarshal([]byte(estudiosJSON), &estudios); err == nil {
-			h.repos.Formacion.DeleteByUser(userID)
+			if err := h.repos.Formacion.DeleteByUser(ctx, userID); err != nil {
+				slog.Warn("error al eliminar formación existente", "user_id", userID, "error", err)
+			}
 			for _, e := range estudios {
 				e.IDUsuario = userID
 				e.Estatus = 1
-				h.repos.Formacion.Create(&e)
+				if _, err := h.repos.Formacion.Create(ctx, &e); err != nil {
+					slog.Warn("error al crear formación", "user_id", userID, "error", err)
+				}
 			}
 		}
 	}
@@ -299,11 +320,15 @@ func (h *Handlers) SaveProfessionalProfile(w http.ResponseWriter, r *http.Reques
 	if experienciaJSON != "" {
 		var exp []model.Experiencia
 		if err := json.Unmarshal([]byte(experienciaJSON), &exp); err == nil {
-			h.repos.Experiencia.DeleteByUser(userID)
+			if err := h.repos.Experiencia.DeleteByUser(ctx, userID); err != nil {
+				slog.Warn("error al eliminar experiencia existente", "user_id", userID, "error", err)
+			}
 			for _, e := range exp {
 				e.IDUsuario = userID
 				e.Estatus = 1
-				h.repos.Experiencia.Create(&e)
+				if _, err := h.repos.Experiencia.Create(ctx, &e); err != nil {
+					slog.Warn("error al crear experiencia", "user_id", userID, "error", err)
+				}
 			}
 		}
 	}
@@ -316,7 +341,9 @@ func (h *Handlers) SaveProfessionalProfile(w http.ResponseWriter, r *http.Reques
 			for i, a := range areas {
 				ids[i] = a.ID
 			}
-			h.repos.Usuarios.AssignAreas(userID, ids)
+			if err := h.repos.Usuarios.AssignAreas(ctx, userID, ids); err != nil {
+				slog.Warn("error al asignar áreas", "user_id", userID, "error", err)
+			}
 		}
 	}
 
@@ -345,9 +372,11 @@ func (h *Handlers) AddEducation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := validate.Struct(req); err != nil {
-		respondError(w, http.StatusBadRequest, "datos inválidos")
+		handleValidationError(w, err)
 		return
 	}
+
+	ctx := r.Context()
 
 	formacion := &model.Formacion{
 		IDUsuario:   req.IDUsuario,
@@ -359,7 +388,7 @@ func (h *Handlers) AddEducation(w http.ResponseWriter, r *http.Request) {
 		Estatus:     1,
 	}
 
-	id, err := h.repos.Formacion.Create(formacion)
+	id, err := h.repos.Formacion.Create(ctx, formacion)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al guardar formación")
 		return
@@ -405,7 +434,8 @@ func (h *Handlers) DeleteEducation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.repos.Formacion.SoftDelete(id); err != nil {
+	ctx := r.Context()
+	if err := h.repos.Formacion.Delete(ctx, id); err != nil {
 		respondError(w, http.StatusInternalServerError, "error al eliminar formación")
 		return
 	}
@@ -439,15 +469,19 @@ func (h *Handlers) AddExperience(w http.ResponseWriter, r *http.Request) {
 		finPeriodo = r.FormValue("finperiodo")
 	} else {
 		var req struct {
-			IDUsuario    int    `json:"idusuario"`
-			Empresa      string `json:"empresa"`
-			Experiencia  string `json:"experiencia"`
+			IDUsuario    int    `json:"idusuario" validate:"min=1"`
+			Empresa      string `json:"empresa" validate:"required,max=255"`
+			Experiencia  string `json:"experiencia" validate:"required"`
 			Ubicacion    string `json:"ubicacion"`
 			IniPeriodo   string `json:"iniperiodo"`
 			FinPeriodo   string `json:"finperiodo"`
 		}
 		if err := decodeJSON(r, &req); err != nil {
 			respondError(w, http.StatusBadRequest, "formato inválido")
+			return
+		}
+		if err := validate.Struct(req); err != nil {
+			handleValidationError(w, err)
 			return
 		}
 		idUsuario = req.IDUsuario
@@ -463,6 +497,8 @@ func (h *Handlers) AddExperience(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	ctx := r.Context()
+
 	exp := &model.Experiencia{
 		IDUsuario:   idUsuario,
 		Empresa:     empresa,
@@ -473,7 +509,7 @@ func (h *Handlers) AddExperience(w http.ResponseWriter, r *http.Request) {
 		Estatus:     1,
 	}
 
-	id, err := h.repos.Experiencia.Create(exp)
+	id, err := h.repos.Experiencia.Create(ctx, exp)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al guardar experiencia")
 		return
@@ -519,7 +555,8 @@ func (h *Handlers) DeleteExperience(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.repos.Experiencia.SoftDelete(id); err != nil {
+	ctx := r.Context()
+	if err := h.repos.Experiencia.Delete(ctx, id); err != nil {
 		respondError(w, http.StatusInternalServerError, "error al eliminar experiencia")
 		return
 	}
@@ -535,7 +572,8 @@ func (h *Handlers) ListAvailableAreas(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	areas, err := h.repos.Aasesoria.FindAvailableByUser(userID)
+	ctx := r.Context()
+	areas, err := h.repos.Aasesoria.FindAvailableByUser(ctx, userID)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar áreas disponibles")
 		return
@@ -552,7 +590,8 @@ func (h *Handlers) GetUserAreas(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	areas, err := h.repos.Aasesoria.FindByUser(userID)
+	ctx := r.Context()
+	areas, err := h.repos.Aasesoria.FindByUser(ctx, userID)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al obtener áreas del usuario")
 		return

@@ -8,6 +8,9 @@ api.exe
 .vscode/
 *.swp
 
+# Uploads
+uploads/
+
 # Env
 .env
 .env.local

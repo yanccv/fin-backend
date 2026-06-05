@@ -7,7 +7,8 @@ import (
 )
 
 func (h *Handlers) ListPublishedSessions(w http.ResponseWriter, r *http.Request) {
-	result, err := h.repos.Session.FindPublishedWithCategory()
+	ctx := r.Context()
+	result, err := h.repos.Session.FindPublishedWithCategory(ctx)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar sesiones publicadas")
 		return
@@ -30,6 +31,8 @@ func (h *Handlers) GetSessionsByIDs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	ctx := r.Context()
+
 	parts := strings.Split(req.IDs, ",")
 	ids := make([]int, 0, len(parts))
 	for _, p := range parts {
@@ -40,7 +43,7 @@ func (h *Handlers) GetSessionsByIDs(w http.ResponseWriter, r *http.Request) {
 		ids = append(ids, id)
 	}
 
-	sessions, err := h.repos.Session.FindByIDs(ids)
+	sessions, err := h.repos.Session.FindByIDs(ctx, ids)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al obtener sesiones")
 		return
@@ -52,9 +55,9 @@ func (h *Handlers) GetSessionsByIDs(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) UpdateCoursePrice(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Cursos []struct {
-			ID    int     `json:"id"`
+			ID    int     `json:"id" validate:"required"`
 			Costo float64 `json:"costo"`
-		} `json:"Cursos"`
+		} `json:"Cursos" validate:"required"`
 	}
 
 	if err := decodeJSON(r, &req); err != nil {
@@ -62,8 +65,15 @@ func (h *Handlers) UpdateCoursePrice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := validate.Struct(req); err != nil {
+		handleValidationError(w, err)
+		return
+	}
+
+	ctx := r.Context()
+
 	for _, curso := range req.Cursos {
-		if err := h.repos.Course.UpdateCoursePrice(curso.ID, curso.Costo); err != nil {
+		if err := h.repos.Course.UpdateCoursePrice(ctx, curso.ID, curso.Costo); err != nil {
 			respondError(w, http.StatusInternalServerError, "error al actualizar precio")
 			return
 		}

@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -17,23 +18,26 @@ func NewCiudadRepository(db *sqlx.DB) *CiudadRepository {
 	return &CiudadRepository{db: db}
 }
 
-func (r *CiudadRepository) ListByCountry(countryID int) ([]model.Ciudad, error) {
+func (r *CiudadRepository) ListByCountry(ctx context.Context, countryID int) ([]model.Ciudad, error) {
 	var ciudades []model.Ciudad
-	err := r.db.Select(&ciudades,
+	err := r.db.SelectContext(ctx, &ciudades,
 		"SELECT id, ciudad, idpais FROM ciudades WHERE idpais = ? AND estatus = 1 ORDER BY ciudad",
 		countryID)
-	return ciudades, err
+	if err != nil {
+		return nil, fmt.Errorf("listar ciudades por pais: %w", err)
+	}
+	return ciudades, nil
 }
 
-func (r *CiudadRepository) FindByID(id int) (*model.Ciudad, error) {
+func (r *CiudadRepository) FindByID(ctx context.Context, id int) (*model.Ciudad, error) {
 	var c model.Ciudad
-	err := r.db.Get(&c,
+	err := r.db.GetContext(ctx, &c,
 		"SELECT id, ciudad, idpais FROM ciudades WHERE id = ?", id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("ciudad %d: %w", id, ErrNotFound)
 		}
-		return nil, fmt.Errorf("querying ciudad by id: %w", err)
+		return nil, fmt.Errorf("buscar ciudad por id: %w", err)
 	}
 	return &c, nil
 }

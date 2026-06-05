@@ -1,6 +1,11 @@
 package repository
 
 import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
 	"github.com/fin-ai/api/internal/model"
 	"github.com/jmoiron/sqlx"
 )
@@ -13,17 +18,25 @@ func NewPaisRepository(db *sqlx.DB) *PaisRepository {
 	return &PaisRepository{db: db}
 }
 
-func (r *PaisRepository) ListActive() ([]model.Pais, error) {
+
+
+func (r *PaisRepository) FindActive(ctx context.Context) ([]model.Pais, error) {
 	var paises []model.Pais
-	err := r.db.Select(&paises, "SELECT id, pais, codigo, siglas, cphone, continente, region, nombrelocal, estatus FROM paises WHERE estatus = 1 ORDER BY pais")
-	return paises, err
+	err := r.db.SelectContext(ctx, &paises, "SELECT id, pais, codigo, siglas, cphone, continente, region, nombrelocal, estatus FROM paises WHERE estatus = 1 ORDER BY pais")
+	if err != nil {
+		return nil, fmt.Errorf("listar paises activos: %w", err)
+	}
+	return paises, nil
 }
 
-func (r *PaisRepository) FindByID(id int) (*model.Pais, error) {
+func (r *PaisRepository) FindByID(ctx context.Context, id int) (*model.Pais, error) {
 	var p model.Pais
-	err := r.db.Get(&p, "SELECT id, pais, codigo, siglas, cphone, continente, region, nombrelocal, estatus FROM paises WHERE id = ?", id)
+	err := r.db.GetContext(ctx, &p, "SELECT id, pais, codigo, siglas, cphone, continente, region, nombrelocal, estatus FROM paises WHERE id = ?", id)
 	if err != nil {
-		return nil, err
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("pais %d: %w", id, ErrNotFound)
+		}
+		return nil, fmt.Errorf("buscar pais por id: %w", err)
 	}
 	return &p, nil
 }

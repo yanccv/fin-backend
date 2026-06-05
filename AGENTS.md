@@ -1,0 +1,105 @@
+# Reglas para Agentes — Backend Fin-AI
+
+## Principio fundamental
+
+Todo el código Go generado, modificado o revisado DEBE seguir las guías de los **Go skills** disponibles en el sistema. Cada skill contiene reglas precisas de estilo, patrones, seguridad y convenciones.
+
+## Skills obligatorios por tipo de tarea
+
+### Generación de código nuevo
+| Skill | Cuándo aplicarlo |
+|---|---|
+| `golang-code-style` | Siempre — estilo, declaraciones, control de flujo |
+| `golang-naming` | Siempre — paquetes, tipos, funciones, errores, tests |
+| `golang-structs-interfaces` | Diseño de tipos, interfaces, tags, DI |
+| `golang-design-patterns` | Constructores, opciones funcionales, lifecycle, shutdown |
+| `golang-context` | Propagación de context.Context en todas las capas |
+| `golang-error-handling` | Creación, wrapping, logging de errores |
+| `golang-safety` | Prevención de nil panic, data races, bugs sutiles |
+
+### Handlers HTTP
+| Skill | Cuándo aplicarlo |
+|---|---|
+| `golang-error-handling` | Errores: handle once, generic msgs al cliente, log detallado |
+| `golang-structs-interfaces` | Request/response tipados, nunca `map[string]interface{}` |
+| `golang-spf13-cobra` | NO aplica (usamos chi, no cobra) |
+
+### Repositorios (SQL)
+| Skill | Cuándo aplicarlo |
+|---|---|
+| `golang-database` | Queries parametrizados, sqlx, transacciones, NULL handling |
+| `golang-context` | context.Context primer parámetro, variantes *Context |
+| `golang-error-handling` | `fmt.Errorf("contexto: %w", err)` siempre, `errors.Is(sql.ErrNoRows)` |
+
+### Seguridad
+| Skill | Cuándo aplicarlo |
+|---|---|
+| `golang-security` | Validación input, path traversal, rate limiting, JWT, secrets |
+| `golang-database` | SQL injection prevention |
+| `golang-context` | Timeouts, cancelación |
+
+### Middleware
+| Skill | Cuándo aplicarlo |
+|---|---|
+| `golang-security` | Security headers, CORS, rate limiting, auth |
+| `golang-observability` | Request logging, métricas |
+
+### Tests
+| Skill | Cuándo aplicarlo |
+|---|---|
+| `golang-testing` | Table-driven tests, parallel, fuzzing |
+| `golang-stretchr-testify` | Si se usa testify (assert, require, mock, suite) |
+
+### CI / Linter
+| Skill | Cuándo aplicarlo |
+|---|---|
+| `golang-lint` | Configuración golangci-lint |
+| `golang-continuous-integration` | GitHub Actions, GoReleaser |
+
+## Proyecto: reglas específicas
+
+### Stack
+- Router: `chi` (NO cobra, NO gin, NO echo)
+- DB: `sqlx` + raw SQL (NO ORMs)
+- MySQL 8.4 (NO PostgreSQL)
+- JWT: `golang-jwt/jwt/v5` HS256
+- Passwords: `bcrypt`
+- Validación: `go-playground/validator/v10`
+- Logging: `log/slog` (estándar, NO zap/logrus/zerolog)
+
+### Patrones obligatorios
+1. `ctx := r.Context()` en handler, después de `decodeJSON`/`validate`, antes de llamar a service/repo
+2. Todos los métodos de repositorio reciben `ctx context.Context` como primer parámetro
+3. Todos los métodos de servicio reciben `ctx context.Context` como primer parámetro
+4. `respondJSON`, `respondError`, `respondSuccess`, `respondSuccessMsg` de `helpers.go`
+5. `decodeJSON` + `validate.Struct` + `handleValidationError` en handlers mutantes
+6. `fmt.Errorf("contexto: %w", err)` en repositorios (NUNCA retornar `err` sin wrap)
+7. Errores se loggean O se retornan, NUNCA ambos (single handling rule)
+8. NUNCA `_ = err` — los errores no fatales se loggean con `slog.Warn`
+9. Respuestas tipadas, nunca `map[string]interface{}` en `Data`
+
+### Errores a cliente
+- Todos los mensajes de error al cliente en **español**, genéricos
+- `handleValidationError` para errores de validación (≤4 campos → detallado, >4 → genérico)
+- NUNCA exponer detalles técnicos (SQL, stack traces, internals)
+
+### Convenciones de nombres
+- Archivos: `snake_case.go`
+- Handlers: `ListX`, `CreateX`, `UpdateX`, `DeleteX`, `GetX`, `SearchX`
+- Repos: `FindAll`, `FindByID`, `Create`, `Update`, `Delete`, `Search`
+- Servicios: métodos con nombre descriptivo, sin prefijo `Get`/`Set` innecesario
+- Paquetes: sin `utils`, `helpers`, `common` (excepto `handler/helpers.go` existente)
+
+## Referencias locales
+- `PLAN_MEJORAS_4_8.md` — Roadmap de mejoras pendientes (puntos 4 al 8)
+- `internal/handler/helpers.go` — Funciones helper estándar
+- `internal/config/config.go` — Config centralizada
+- `.env.example` — Variables de entorno requeridas
+
+## Verificación
+Después de cualquier cambio, ejecutar:
+```bash
+cd /srv/http/gits/fin-ai/backend
+go build ./... && go vet ./... && go test ./...
+golangci-lint run ./...   # si está configurado
+```

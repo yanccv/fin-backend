@@ -1,6 +1,9 @@
 package repository
 
 import (
+	"context"
+	"fmt"
+
 	"github.com/fin-ai/api/internal/model"
 	"github.com/jmoiron/sqlx"
 )
@@ -18,9 +21,9 @@ type ChamiloSessionWithCategory struct {
 	CategoryName *string `db:"category_name"`
 }
 
-func (r *SessionRepository) FindPublished() ([]model.ChamiloSession, error) {
+func (r *SessionRepository) FindPublished(ctx context.Context) ([]model.ChamiloSession, error) {
 	var sessions []model.ChamiloSession
-	err := r.db.Select(&sessions,
+	err := r.db.SelectContext(ctx, &sessions,
 		`SELECT s.id, COALESCE(s.id_coach, 0) AS id_coach,
 		        COALESCE(s.session_category_id, 0) AS session_category_id,
 		        s.name, s.description, s.visibility,
@@ -38,12 +41,15 @@ func (r *SessionRepository) FindPublished() ([]model.ChamiloSession, error) {
 		        ) AS image
 		 FROM session s
 		 WHERE s.visibility > 0`)
-	return sessions, err
+	if err != nil {
+		return nil, fmt.Errorf("listar sesiones publicadas: %w", err)
+	}
+	return sessions, nil
 }
 
-func (r *SessionRepository) FindPublishedWithCategory() ([]model.PublishedSession, error) {
+func (r *SessionRepository) FindPublishedWithCategory(ctx context.Context) ([]model.PublishedSession, error) {
 	var rows []ChamiloSessionWithCategory
-	err := r.db.Select(&rows,
+	err := r.db.SelectContext(ctx, &rows,
 		`SELECT s.id, COALESCE(s.id_coach, 0) AS id_coach,
 		        COALESCE(s.session_category_id, 0) AS session_category_id,
 		        s.name, s.description, s.visibility,
@@ -65,7 +71,7 @@ func (r *SessionRepository) FindPublishedWithCategory() ([]model.PublishedSessio
 		 WHERE s.visibility > 0
 		 ORDER BY s.name`)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("listar sesiones publicadas con categoria: %w", err)
 	}
 
 	result := make([]model.PublishedSession, 0, len(rows))
@@ -87,9 +93,9 @@ func (r *SessionRepository) FindPublishedWithCategory() ([]model.PublishedSessio
 	return result, nil
 }
 
-func (r *SessionRepository) FindCoursesBySessionID(sessionID int) ([]model.CourseInfo, error) {
+func (r *SessionRepository) FindCoursesBySessionID(ctx context.Context, sessionID int) ([]model.CourseInfo, error) {
 	var courses []model.CourseInfo
-	err := r.db.Select(&courses, `
+	err := r.db.SelectContext(ctx, &courses, `
 		SELECT c.id, c.title, c.code, COALESCE(c.description, '') AS description,
 		       COALESCE(CAST(efv.value AS DECIMAL(10,2)), 0) AS costo,
 		       'USD' AS moneda,
@@ -100,12 +106,12 @@ func (r *SessionRepository) FindCoursesBySessionID(sessionID int) ([]model.Cours
 		    AND efv.field_id = (SELECT id FROM extra_field WHERE variable = 'costo' LIMIT 1)
 		WHERE src.session_id = ?`, sessionID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("listar cursos de sesion: %w", err)
 	}
 	return courses, nil
 }
 
-func (r *SessionRepository) FindByIDs(ids []int) ([]model.ChamiloSession, error) {
+func (r *SessionRepository) FindByIDs(ctx context.Context, ids []int) ([]model.ChamiloSession, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -128,10 +134,13 @@ func (r *SessionRepository) FindByIDs(ids []int) ([]model.ChamiloSession, error)
 		 FROM session s
 		 WHERE s.id IN (?)`, ids)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("construir consulta de sesiones: %w", err)
 	}
 	query = r.db.Rebind(query)
 	var sessions []model.ChamiloSession
-	err = r.db.Select(&sessions, query, args...)
-	return sessions, err
+	err = r.db.SelectContext(ctx, &sessions, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("buscar sesiones por ids: %w", err)
+	}
+	return sessions, nil
 }

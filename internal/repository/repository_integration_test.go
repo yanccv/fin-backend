@@ -274,15 +274,15 @@ func TestPublicidadRepository_Integration(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "Anuncio Test", found.Titulo)
 
-	all, err := repo.ListAll()
+	all, err := repo.FindAll()
 	require.NoError(t, err)
 	require.Len(t, all, 1)
 
-	byUser, err := repo.ListByUser(1, false)
+	byUser, err := repo.FindByUser(1, false)
 	require.NoError(t, err)
 	require.Len(t, byUser, 1)
 
-	active, err := repo.ListActive()
+	active, err := repo.FindActive()
 	require.NoError(t, err)
 	require.Len(t, active, 1)
 
@@ -290,7 +290,7 @@ func TestPublicidadRepository_Integration(t *testing.T) {
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, searchResult.Total, 1)
 
-	err = repo.SoftDelete(int(id))
+	err = repo.Delete(int(id))
 	require.NoError(t, err)
 }
 
@@ -332,11 +332,11 @@ func TestPublicityPriceRepository_Integration(t *testing.T) {
 	require.NoError(t, err)
 	require.Greater(t, id, int64(0))
 
-	active, err := repo.ListActive()
+	active, err := repo.FindActive()
 	require.NoError(t, err)
 	require.Len(t, active, 1)
 
-	all, err := repo.ListAll()
+	all, err := repo.FindAll()
 	require.NoError(t, err)
 	require.Len(t, all, 1)
 }
@@ -373,7 +373,7 @@ func TestMenuRepository_Integration(t *testing.T) {
 	require.NoError(t, err)
 	require.Greater(t, cID, int64(0))
 
-	all, err := repo.ListAll()
+	all, err := repo.FindAll()
 	require.NoError(t, err)
 	require.Len(t, all, 2)
 
@@ -413,14 +413,14 @@ func TestSocialRepository_Integration(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "Facebook", found.Nombre)
 
-	all, err := rRepo.ListAll()
+	all, err := rRepo.FindAll()
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(all), 1)
 
 	err = uRepo.Upsert(1, int(id), "https://facebook.com/user")
 	require.NoError(t, err)
 
-	list, err := uRepo.ListByUser(1)
+	list, err := uRepo.FindByUser(1)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(list), 1)
 	require.Equal(t, "https://facebook.com/user", list[0].URL)
@@ -472,7 +472,7 @@ func TestImpuestoRepository_Integration(t *testing.T) {
 	require.NoError(t, err)
 	require.Greater(t, id, int64(0))
 
-	all, err := repo.ListAll()
+	all, err := repo.FindAll()
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(all), 1)
 }

@@ -13,13 +13,19 @@ func Setup(r chi.Router, h *handler.Handlers) {
 	cfg := config.Load()
 	secret := []byte(cfg.JWTSecret)
 
-	r.Handle("/api/files/*", http.StripPrefix("/api/files/", http.FileServer(http.Dir("/uploads"))))
+	r.Handle("/api/files/*", http.StripPrefix("/api/files/", http.FileServer(http.Dir(cfg.FileUploadPath))))
 
 	r.Route("/api", func(api chi.Router) {
 		api.Get("/health", h.Health)
 
-		api.Post("/usuarios/login", h.Login)
-		api.Post("/usuarios/add", h.RegisterUser)
+		// CSRF: No aplica. API stateless con JWT Bearer en header Authorization.
+		// No se usan cookies de sesión, por lo tanto no hay vulnerabilidad CSRF.
+
+		// Rate limit específico: 5 RPS para auth routes (login/register).
+		// El rate limiter global (30 RPS en setup.go) también aplica.
+		authLimiter := middleware.NewRateLimiter(5)
+		api.With(middleware.RateLimit(authLimiter)).Post("/usuarios/login", h.Login)
+		api.With(middleware.RateLimit(authLimiter)).Post("/usuarios/add", h.RegisterUser)
 		api.Get("/usuarios/perfilProfesional", h.GetProfessionalProfile)
 		api.Get("/usuarios/perfilProfesional/{id}", h.GetProfessionalProfile)
 		api.Get("/usuarios/getAsesores", h.GetAsesores)

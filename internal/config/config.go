@@ -1,6 +1,8 @@
 package config
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"log/slog"
 	"os"
 	"strconv"
@@ -20,6 +22,8 @@ type Config struct {
 	JWTExpiry time.Duration
 
 	RateLimitRPS int
+
+	BaseURL string
 
 	PayPalClientID string
 	PayPalSecret   string
@@ -48,10 +52,19 @@ type DBConfig struct {
 }
 
 func Load() *Config {
-	return &Config{
+	jwtSecret := getEnv("JWT_SECRET", "")
+	if jwtSecret == "" {
+		buf := make([]byte, 32)
+		if _, err := rand.Read(buf); err == nil {
+			jwtSecret = hex.EncodeToString(buf)
+		}
+	}
+
+	cfg := &Config{
 		Port:        getEnv("PORT", "8080"),
 		LogLevel:    parseLogLevel(getEnv("LOG_LEVEL", "info")),
-		ReadTimeout: time.Duration(getEnvInt("READ_TIMEOUT_SECONDS", 30)) * time.Second,
+		ReadTimeout:  time.Duration(getEnvInt("READ_TIMEOUT_SECONDS", 15)) * time.Second,
+		WriteTimeout: time.Duration(getEnvInt("WRITE_TIMEOUT_SECONDS", 15)) * time.Second,
 
 		DBFin: DBConfig{
 			Host:     getEnv("DB_FIN_HOST", "finai-db"),
@@ -68,14 +81,16 @@ func Load() *Config {
 			DBName:   getEnv("DB_CHAMILO_NAME", "fondoint_chamilo"),
 		},
 
-		JWTSecret: getEnv("JWT_SECRET", "keydelhash"),
+		JWTSecret: jwtSecret,
 		JWTExpiry: 10 * time.Hour,
 
 		RateLimitRPS: getEnvInt("RATE_LIMIT_RPS", 30),
 
+		BaseURL: getEnv("BASE_URL", "http://localhost:4200"),
+
 		PayPalClientID: getEnv("PAYPAL_CLIENT_ID", ""),
 		PayPalSecret:   getEnv("PAYPAL_SECRET", ""),
-		PayPalMode:     getEnv("PAYPAL_MODE", "live"),
+		PayPalMode:     getEnv("PAYPAL_MODE", "sandbox"),
 
 		CaptchaSecret: getEnv("CAPTCHA_SECRET", ""),
 		CaptchaURL:    "https://www.google.com/recaptcha/api/siteverify",
@@ -88,12 +103,16 @@ func Load() *Config {
 
 		AllowedOrigins: []string{
 			"http://localhost:4200",
+			"http://localhost",
+			"http://frontend",
 			"https://fondointeractivodenegocios.com",
-			"http://backend.finplusca.local",
+			"https://backend.finplusca.local",
 		},
 
 		FileUploadPath: getEnv("FILE_UPLOAD_PATH", "/var/www/files"),
 	}
+
+	return cfg
 }
 
 func getEnv(key, fallback string) string {

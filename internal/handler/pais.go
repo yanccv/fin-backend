@@ -15,13 +15,15 @@ func (h *Handlers) GetUserProfiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	allProfiles, err := h.repos.Perfil.List()
+	ctx := r.Context()
+
+	allProfiles, err := h.repos.Perfil.List(ctx)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar perfiles")
 		return
 	}
 
-	userProfiles, err := h.repos.Perfil.ListByUser(userID)
+	userProfiles, err := h.repos.Perfil.FindByUser(ctx, userID)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al obtener perfiles del usuario")
 		return
@@ -37,7 +39,8 @@ func (h *Handlers) GetUserProfiles(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListCountries(w http.ResponseWriter, r *http.Request) {
-	paises, err := h.repos.Pais.ListActive()
+	ctx := r.Context()
+	paises, err := h.repos.Pais.FindActive(ctx)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar países")
 		return
@@ -61,13 +64,15 @@ func (h *Handlers) ListCities(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ciudades, err := h.repos.Ciudad.ListByCountry(paisID)
+	ctx := r.Context()
+
+	ciudades, err := h.repos.Ciudad.ListByCountry(ctx, paisID)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar ciudades")
 		return
 	}
 
-	pais, err := h.repos.Pais.FindByID(paisID)
+	pais, err := h.repos.Pais.FindByID(ctx, paisID)
 	if err != nil {
 		respondJSON(w, http.StatusOK, map[string]interface{}{
 			"success": true,
@@ -83,7 +88,8 @@ func (h *Handlers) ListCities(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListAdvisoryAreas(w http.ResponseWriter, r *http.Request) {
-	areas, err := h.repos.Aasesoria.ListActive()
+	ctx := r.Context()
+	areas, err := h.repos.Aasesoria.FindActive(ctx)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar áreas de asesoría")
 		return
@@ -92,7 +98,8 @@ func (h *Handlers) ListAdvisoryAreas(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListProfessions(w http.ResponseWriter, r *http.Request) {
-	profesiones, err := h.repos.Profesion.ListActive()
+	ctx := r.Context()
+	profesiones, err := h.repos.Profesion.FindActive(ctx)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar profesiones")
 		return
@@ -101,7 +108,8 @@ func (h *Handlers) ListProfessions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListProfiles(w http.ResponseWriter, r *http.Request) {
-	perfiles, err := h.repos.Perfil.List()
+	ctx := r.Context()
+	perfiles, err := h.repos.Perfil.List(ctx)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar perfiles")
 		return
@@ -110,7 +118,8 @@ func (h *Handlers) ListProfiles(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListPages(w http.ResponseWriter, r *http.Request) {
-	paginas, err := h.repos.Pagina.ListAll()
+	ctx := r.Context()
+	paginas, err := h.repos.Pagina.FindAll(ctx)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar páginas")
 		return

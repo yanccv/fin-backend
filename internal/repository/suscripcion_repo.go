@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -17,24 +18,24 @@ func NewSuscripcionRepository(db *sqlx.DB) *SuscripcionRepository {
 	return &SuscripcionRepository{db: db}
 }
 
-func (r *SuscripcionRepository) FindByEmail(email string) (*model.Suscrito, error) {
+func (r *SuscripcionRepository) FindByEmail(ctx context.Context, email string) (*model.Suscrito, error) {
 	var s model.Suscrito
-	err := r.db.Get(&s, "SELECT correo, inserted, estatus FROM suscritos WHERE correo = ?", email)
+	err := r.db.GetContext(ctx, &s, "SELECT correo, inserted, estatus FROM suscritos WHERE correo = ?", email)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("suscrito %s: %w", email, ErrNotFound)
 		}
-		return nil, fmt.Errorf("querying suscrito by email: %w", err)
+		return nil, fmt.Errorf("buscar suscrito por email: %w", err)
 	}
 	return &s, nil
 }
 
-func (r *SuscripcionRepository) Create(s *model.Suscrito) error {
-	_, err := r.db.Exec(
+func (r *SuscripcionRepository) Create(ctx context.Context, s *model.Suscrito) error {
+	_, err := r.db.ExecContext(ctx,
 		"INSERT INTO suscritos (correo, estatus) VALUES (?, 1)",
 		s.Correo)
 	if err != nil {
-		return fmt.Errorf("creating suscrito: %w", err)
+		return fmt.Errorf("crear suscripcion: %w", err)
 	}
 	return nil
 }

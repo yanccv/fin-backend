@@ -33,11 +33,13 @@ func (h *Handlers) CreateEntity(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := validate.Struct(req); err != nil {
-		respondError(w, http.StatusBadRequest, "datos inválidos")
+		handleValidationError(w, err)
 		return
 	}
 
-	_, err := h.repos.Entes.Create(&model.Ente{
+	ctx := r.Context()
+
+	_, err := h.repos.Entes.Create(ctx, &model.Ente{
 		Nombre:    req.Nombre,
 		Siglas:    req.Siglas,
 		Logo:      req.Logo,
@@ -69,11 +71,13 @@ func (h *Handlers) CreateTax(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := validate.Struct(req); err != nil {
-		respondError(w, http.StatusBadRequest, "datos inválidos")
+		handleValidationError(w, err)
 		return
 	}
 
-	_, err := h.repos.Impuesto.Create(&model.Impuesto{
+	ctx := r.Context()
+
+	_, err := h.repos.Impuesto.Create(ctx, &model.Impuesto{
 		Descripcion: req.Descripcion,
 		Tasa:        req.Tasa,
 		Estatus:     1,
@@ -94,7 +98,9 @@ func (h *Handlers) DeleteProfession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.repos.Profesion.SoftDelete(id); err != nil {
+	ctx := r.Context()
+
+	if err := h.repos.Profesion.Delete(ctx, id); err != nil {
 		respondError(w, http.StatusInternalServerError, "error al eliminar profesión")
 		return
 	}
@@ -103,7 +109,8 @@ func (h *Handlers) DeleteProfession(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListServices(w http.ResponseWriter, r *http.Request) {
-	servicios, err := h.repos.Servicio.ListAll()
+	ctx := r.Context()
+	servicios, err := h.repos.Servicio.FindAll(ctx)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar servicios")
 		return

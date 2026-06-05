@@ -1,6 +1,11 @@
 package repository
 
 import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
 	"github.com/fin-ai/api/internal/model"
 	"github.com/jmoiron/sqlx"
 )
@@ -18,9 +23,9 @@ func NewMenuRepository(db *sqlx.DB) *MenuRepository {
 	return &MenuRepository{db: db}
 }
 
-func (r *MenuRepository) ListAll() ([]model.Menu, error) {
+func (r *MenuRepository) FindAll(ctx context.Context) ([]model.Menu, error) {
 	var menus []model.Menu
-	err := r.db.Select(&menus, `
+	err := r.db.SelectContext(ctx, &menus, `
 		SELECT
 			id,
 			caption AS nombre,
@@ -33,12 +38,17 @@ func (r *MenuRepository) ListAll() ([]model.Menu, error) {
 		FROM menu
 		WHERE estatus = 1
 		ORDER BY ordenm, COALESCE(ordensm, 0) ASC`)
-	return menus, err
+	if err != nil {
+		return nil, fmt.Errorf("listar menus: %w", err)
+	}
+	return menus, nil
 }
 
-func (r *MenuRepository) FindByID(id int) (*model.Menu, error) {
+
+
+func (r *MenuRepository) FindByID(ctx context.Context, id int) (*model.Menu, error) {
 	var m model.Menu
-	err := r.db.Get(&m, `
+	err := r.db.GetContext(ctx, &m, `
 		SELECT
 			id,
 			caption AS nombre,
@@ -50,54 +60,71 @@ func (r *MenuRepository) FindByID(id int) (*model.Menu, error) {
 			COALESCE(permisos, '[]') AS permisos
 		FROM menu WHERE id = ?`, id)
 	if err != nil {
-		return nil, err
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("menu %d: %w", id, ErrNotFound)
+		}
+		return nil, fmt.Errorf("buscar menu por id: %w", err)
 	}
 	return &m, nil
 }
 
-func (r *MenuRepository) Create(m *model.Menu) (int64, error) {
-	result, err := r.db.Exec(
+func (r *MenuRepository) Create(ctx context.Context, m *model.Menu) (int64, error) {
+	result, err := r.db.ExecContext(ctx,
 		"INSERT INTO menu (caption, icono, link, target, permisos, ordenm, ordensm, padre, estatus) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		m.Caption, m.Icono, m.Link, "", "[]", m.Orden, 0, m.IDPadre, m.Estatus)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("crear menu: %w", err)
 	}
 	return result.LastInsertId()
 }
 
-func (r *MenuRepository) Update(m *model.Menu) error {
+func (r *MenuRepository) Update(ctx context.Context, m *model.Menu) error {
 	ordensm := 0
 	if m.OrdenSM != nil {
 		ordensm = *m.OrdenSM
 	}
-	_, err := r.db.Exec(
+	_, err := r.db.ExecContext(ctx,
 		"UPDATE menu SET caption=?, icono=?, link=?, ordenm=?, ordensm=?, padre=?, estatus=? WHERE id=?",
 		m.Caption, m.Icono, m.Link, m.Orden, ordensm, m.IDPadre, m.Estatus, m.ID)
-	return err
+	if err != nil {
+		return fmt.Errorf("actualizar menu: %w", err)
+	}
+	return nil
 }
 
-func (r *MenuRepository) Delete(id int) error {
-	_, err := r.db.Exec("UPDATE menu SET estatus = 0 WHERE id = ?", id)
-	return err
+func (r *MenuRepository) Delete(ctx context.Context, id int) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE menu SET estatus = 0 WHERE id = ?", id)
+	if err != nil {
+		return fmt.Errorf("eliminar menu: %w", err)
+	}
+	return nil
 }
 
-func (r *MenuRepository) Reorder(id, newOrder int) error {
-	_, err := r.db.Exec("UPDATE menu SET ordenm = ? WHERE id = ?", newOrder, id)
-	return err
+func (r *MenuRepository) Reorder(ctx context.Context, id, newOrder int) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE menu SET ordenm = ? WHERE id = ?", newOrder, id)
+	if err != nil {
+		return fmt.Errorf("reordenar menu: %w", err)
+	}
+	return nil
 }
 
-func (r *MenuRepository) ReorderSub(id, newOrder int) error {
-	_, err := r.db.Exec("UPDATE menu SET ordensm = ? WHERE id = ?", newOrder, id)
-	return err
+func (r *MenuRepository) ReorderSub(ctx context.Context, id, newOrder int) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE menu SET ordensm = ? WHERE id = ?", newOrder, id)
+	if err != nil {
+		return fmt.Errorf("reordenar submenu: %w", err)
+	}
+	return nil
 }
 
-func (r *MenuRepository) ListByUser(userID int) ([]*model.MenuTreeNode, error) {
+
+
+func (r *MenuRepository) FindByUser(ctx context.Context, userID int) ([]*model.MenuTreeNode, error) {
 	var menus []struct {
 		model.Menu
-		Permisos  string `db:"permisos"`
+		Permisos string `db:"permisos"`
 	}
 
-	err := r.db.Select(&menus, `
+	err := r.db.SelectContext(ctx, &menus, `
 		SELECT
 			m.id,
 			m.caption AS nombre,
@@ -114,7 +141,7 @@ func (r *MenuRepository) ListByUser(userID int) ([]*model.MenuTreeNode, error) {
 		GROUP BY m.id
 		ORDER BY m.ordenm, COALESCE(m.ordensm, 0) ASC`, userID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("listar menus por usuario: %w", err)
 	}
 
 	menuMap := make(map[int]*model.MenuTreeNode)
@@ -127,7 +154,6 @@ func (r *MenuRepository) ListByUser(userID int) ([]*model.MenuTreeNode, error) {
 		menuMap[menu.ID] = node
 	}
 
-	// Build tree: attach children to parents in the sorted order
 	var roots []*model.MenuTreeNode
 	for _, item := range menus {
 		node := menuMap[item.Menu.ID]
@@ -145,29 +171,35 @@ func (r *MenuRepository) ListByUser(userID int) ([]*model.MenuTreeNode, error) {
 	return roots, nil
 }
 
-func (r *MenuRepository) AssignToProfile(profileID int, menus []MenuPermissionItem) error {
-	tx, err := r.db.Beginx()
+func (r *MenuRepository) AssignToProfile(ctx context.Context, profileID int, menus []MenuPermissionItem) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
-		return err
+		return fmt.Errorf("iniciar transaccion: %w", err)
 	}
 	defer tx.Rollback()
 
-	_, _ = tx.Exec("UPDATE uperfiles SET estatus = 0 WHERE idperfil = ?", profileID)
+	_, err = tx.ExecContext(ctx, "UPDATE uperfiles SET estatus = 0 WHERE idperfil = ?", profileID)
+	if err != nil {
+		return fmt.Errorf("desactivar perfiles: %w", err)
+	}
 
 	for _, item := range menus {
 		permisos := item.Permisos
 		if permisos == "" {
 			permisos = "[]"
 		}
-		_, err := tx.Exec(
+		_, err := tx.ExecContext(ctx,
 			`INSERT INTO uperfiles (idperfil, idmenu, permisos, estatus)
 			 VALUES (?, ?, ?, 1)
 			 ON DUPLICATE KEY UPDATE permisos = VALUES(permisos), estatus = 1`,
 			profileID, item.IDMenu, permisos)
 		if err != nil {
-			return err
+			return fmt.Errorf("asignar permiso de menu: %w", err)
 		}
 	}
 
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("confirmar transaccion: %w", err)
+	}
+	return nil
 }

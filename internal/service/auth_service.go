@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -33,8 +34,8 @@ type TokenPayload struct {
 	Foto      string `json:"foto,omitempty"`
 }
 
-func (s *AuthService) Login(email, password string) (string, *TokenPayload, error) {
-	user, err := s.repos.Usuarios.FindByEmail(email)
+func (s *AuthService) Login(ctx context.Context, email, password string) (string, *TokenPayload, error) {
+	user, err := s.repos.Usuarios.FindByEmail(ctx, email)
 	if err != nil {
 		return "", nil, fmt.Errorf("credenciales inválidas")
 	}
@@ -52,7 +53,7 @@ func (s *AuthService) Login(email, password string) (string, *TokenPayload, erro
 		Foto:      user.Foto,
 	}
 
-	token, err := s.GenerateToken(payload)
+	token, err := s.GenerateToken(ctx, payload)
 	if err != nil {
 		return "", nil, fmt.Errorf("error al generar token")
 	}
@@ -60,7 +61,7 @@ func (s *AuthService) Login(email, password string) (string, *TokenPayload, erro
 	return token, payload, nil
 }
 
-func (s *AuthService) GenerateToken(payload *TokenPayload) (string, error) {
+func (s *AuthService) GenerateToken(ctx context.Context, payload *TokenPayload) (string, error) {
 	now := time.Now()
 	claims := jwt.MapClaims{
 		"iat":       now.Unix(),
@@ -79,7 +80,7 @@ func (s *AuthService) GenerateToken(payload *TokenPayload) (string, error) {
 	return token.SignedString(s.secret)
 }
 
-func (s *AuthService) HashPassword(password string) (string, error) {
+func (s *AuthService) HashPassword(ctx context.Context, password string) (string, error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return "", err
@@ -87,6 +88,6 @@ func (s *AuthService) HashPassword(password string) (string, error) {
 	return string(hash), nil
 }
 
-func (s *AuthService) VerifyPassword(password, hash string) error {
+func (s *AuthService) VerifyPassword(ctx context.Context, password, hash string) error {
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
 }

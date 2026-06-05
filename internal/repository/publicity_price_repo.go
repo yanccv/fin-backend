@@ -1,6 +1,11 @@
 package repository
 
 import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
 	"github.com/fin-ai/api/internal/model"
 	"github.com/jmoiron/sqlx"
 )
@@ -13,15 +18,22 @@ func NewPublicityPriceRepository(db *sqlx.DB) *PublicityPriceRepository {
 	return &PublicityPriceRepository{db: db}
 }
 
-func (r *PublicityPriceRepository) ListActive() ([]model.Ppublicidad, error) {
+
+
+
+
+func (r *PublicityPriceRepository) FindActive(ctx context.Context) ([]model.Ppublicidad, error) {
 	var items []model.Ppublicidad
-	err := r.db.Select(&items, "SELECT * FROM ppublicidad WHERE estatus = 1 ORDER BY id")
-	return items, err
+	err := r.db.SelectContext(ctx, &items, "SELECT * FROM ppublicidad WHERE estatus = 1 ORDER BY id")
+	if err != nil {
+		return nil, fmt.Errorf("listar precios de publicidad activos: %w", err)
+	}
+	return items, nil
 }
 
-func (r *PublicityPriceRepository) ListActiveFormatted() ([]model.PublicidadPrecioFormateado, error) {
+func (r *PublicityPriceRepository) ListActiveFormatted(ctx context.Context) ([]model.PublicidadPrecioFormateado, error) {
 	var items []model.PublicidadPrecioFormateado
-	err := r.db.Select(&items, `
+	err := r.db.SelectContext(ctx, &items, `
 		SELECT
 			p.id,
 			CONCAT(t.tpublicidad, ' / ', p.dias, ' días / $', p.monto) AS descripcion,
@@ -35,12 +47,15 @@ func (r *PublicityPriceRepository) ListActiveFormatted() ([]model.PublicidadPrec
 		JOIN tpublicidad t ON t.id = p.idtpublicidad
 		WHERE p.estatus = 1
 		ORDER BY t.tpublicidad, p.dias`)
-	return items, err
+	if err != nil {
+		return nil, fmt.Errorf("listar precios de publicidad formateados: %w", err)
+	}
+	return items, nil
 }
 
-func (r *PublicityPriceRepository) FindFormattedByID(id int) (*model.PublicidadPrecioFormateado, error) {
+func (r *PublicityPriceRepository) FindFormattedByID(ctx context.Context, id int) (*model.PublicidadPrecioFormateado, error) {
 	var item model.PublicidadPrecioFormateado
-	err := r.db.Get(&item, `
+	err := r.db.GetContext(ctx, &item, `
 		SELECT
 			p.id,
 			CONCAT(t.tpublicidad, ' / ', p.dias, ' días / $', p.monto) AS descripcion,
@@ -54,44 +69,61 @@ func (r *PublicityPriceRepository) FindFormattedByID(id int) (*model.PublicidadP
 		JOIN tpublicidad t ON t.id = p.idtpublicidad
 		WHERE p.id = ?`, id)
 	if err != nil {
-		return nil, err
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("precio de publicidad %d: %w", id, ErrNotFound)
+		}
+		return nil, fmt.Errorf("buscar precio de publicidad por id: %w", err)
 	}
 	return &item, nil
 }
 
-func (r *PublicityPriceRepository) ListAll() ([]model.Ppublicidad, error) {
+func (r *PublicityPriceRepository) FindAll(ctx context.Context) ([]model.Ppublicidad, error) {
 	var items []model.Ppublicidad
-	err := r.db.Select(&items, "SELECT * FROM ppublicidad ORDER BY id")
-	return items, err
+	err := r.db.SelectContext(ctx, &items, "SELECT * FROM ppublicidad ORDER BY id")
+	if err != nil {
+		return nil, fmt.Errorf("listar precios de publicidad: %w", err)
+	}
+	return items, nil
 }
 
-func (r *PublicityPriceRepository) FindByID(id int) (*model.Ppublicidad, error) {
+
+
+func (r *PublicityPriceRepository) FindByID(ctx context.Context, id int) (*model.Ppublicidad, error) {
 	var item model.Ppublicidad
-	err := r.db.Get(&item, "SELECT * FROM ppublicidad WHERE id = ?", id)
+	err := r.db.GetContext(ctx, &item, "SELECT * FROM ppublicidad WHERE id = ?", id)
 	if err != nil {
-		return nil, err
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("precio de publicidad %d: %w", id, ErrNotFound)
+		}
+		return nil, fmt.Errorf("buscar precio de publicidad por id: %w", err)
 	}
 	return &item, nil
 }
 
-func (r *PublicityPriceRepository) Create(p *model.Ppublicidad) (int64, error) {
-	result, err := r.db.Exec(
+func (r *PublicityPriceRepository) Create(ctx context.Context, p *model.Ppublicidad) (int64, error) {
+	result, err := r.db.ExecContext(ctx,
 		"INSERT INTO ppublicidad (dias, monto, estatus, idusuario, idpseccion, idtpublicidad) VALUES (?, ?, ?, ?, ?, ?)",
 		p.Dias, p.Monto, p.Estatus, p.IDUsuario, p.IDPseccion, p.IDTpublicidad)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("crear precio de publicidad: %w", err)
 	}
 	return result.LastInsertId()
 }
 
-func (r *PublicityPriceRepository) Update(p *model.Ppublicidad) error {
-	_, err := r.db.Exec(
+func (r *PublicityPriceRepository) Update(ctx context.Context, p *model.Ppublicidad) error {
+	_, err := r.db.ExecContext(ctx,
 		"UPDATE ppublicidad SET dias=?, monto=?, estatus=?, idusuario=?, idpseccion=?, idtpublicidad=? WHERE id=?",
 		p.Dias, p.Monto, p.Estatus, p.IDUsuario, p.IDPseccion, p.IDTpublicidad, p.ID)
-	return err
+	if err != nil {
+		return fmt.Errorf("actualizar precio de publicidad: %w", err)
+	}
+	return nil
 }
 
-func (r *PublicityPriceRepository) SoftDelete(id int) error {
-	_, err := r.db.Exec("UPDATE ppublicidad SET estatus = 0 WHERE id = ?", id)
-	return err
+func (r *PublicityPriceRepository) Delete(ctx context.Context, id int) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE ppublicidad SET estatus = 0 WHERE id = ?", id)
+	if err != nil {
+		return fmt.Errorf("eliminar precio de publicidad: %w", err)
+	}
+	return nil
 }

@@ -1,9 +1,12 @@
 package handler
 
-import "net/http"
+import (
+	"net/http"
+)
 
 func (h *Handlers) ListCourses(w http.ResponseWriter, r *http.Request) {
-	courses, err := h.repos.Course.ListAll()
+	ctx := r.Context()
+	courses, err := h.repos.Course.FindAll(ctx)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar cursos")
 		return
@@ -12,7 +15,8 @@ func (h *Handlers) ListCourses(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListPublishedCourses(w http.ResponseWriter, r *http.Request) {
-	courses, err := h.repos.Course.ListPublished()
+	ctx := r.Context()
+	courses, err := h.repos.Course.ListPublished(ctx)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar cursos publicados")
 		return

@@ -54,7 +54,7 @@ func Auth(secret []byte) func(http.Handler) http.Handler {
 			if remaining < totalLife/2 {
 				newClaims := *claims
 				newClaims.IssuedAt = jwt.NewNumericDate(now)
-				newClaims.NotBefore = jwt.NewNumericDate(now.Add(1 * time.Second))
+				newClaims.NotBefore = nil
 				newClaims.ExpiresAt = jwt.NewNumericDate(now.Add(10 * time.Hour))
 
 				newToken := jwt.NewWithClaims(jwt.SigningMethodHS256, &newClaims)

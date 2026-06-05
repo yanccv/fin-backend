@@ -1,6 +1,11 @@
 package repository
 
 import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
 	"github.com/fin-ai/api/internal/model"
 	"github.com/jmoiron/sqlx"
 )
@@ -13,38 +18,54 @@ func NewPublicitySeccionRepository(db *sqlx.DB) *PublicitySeccionRepository {
 	return &PublicitySeccionRepository{db: db}
 }
 
-func (r *PublicitySeccionRepository) ListActive() ([]model.Psecciones, error) {
+func (r *PublicitySeccionRepository) FindActive(ctx context.Context) ([]model.Psecciones, error) {
 	var items []model.Psecciones
-	err := r.db.Select(&items, "SELECT * FROM psecciones WHERE estatus = 1 ORDER BY seccion")
-	return items, err
+	err := r.db.SelectContext(ctx, &items, "SELECT * FROM psecciones WHERE estatus = 1 ORDER BY seccion")
+	if err != nil {
+		return nil, fmt.Errorf("listar secciones de publicidad activas: %w", err)
+	}
+	return items, nil
 }
 
-func (r *PublicitySeccionRepository) Create(s *model.Psecciones) (int64, error) {
-	result, err := r.db.Exec(
+
+
+func (r *PublicitySeccionRepository) Create(ctx context.Context, s *model.Psecciones) (int64, error) {
+	result, err := r.db.ExecContext(ctx,
 		"INSERT INTO psecciones (seccion, estatus, idpagina) VALUES (?, ?, ?)",
 		s.Seccion, s.Estatus, s.IDPagina)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("crear seccion de publicidad: %w", err)
 	}
 	return result.LastInsertId()
 }
 
-func (r *PublicitySeccionRepository) Update(s *model.Psecciones) error {
-	_, err := r.db.Exec("UPDATE psecciones SET seccion=?, estatus=?, idpagina=? WHERE id=?",
+func (r *PublicitySeccionRepository) Update(ctx context.Context, s *model.Psecciones) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE psecciones SET seccion=?, estatus=?, idpagina=? WHERE id=?",
 		s.Seccion, s.Estatus, s.IDPagina, s.ID)
-	return err
-}
-
-func (r *PublicitySeccionRepository) SoftDelete(id int) error {
-	_, err := r.db.Exec("UPDATE psecciones SET estatus = 0 WHERE id = ?", id)
-	return err
-}
-
-func (r *PublicitySeccionRepository) FindByID(id int) (*model.Psecciones, error) {
-	var s model.Psecciones
-	err := r.db.Get(&s, "SELECT * FROM psecciones WHERE id = ?", id)
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("actualizar seccion de publicidad: %w", err)
+	}
+	return nil
+}
+
+func (r *PublicitySeccionRepository) Delete(ctx context.Context, id int) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE psecciones SET estatus = 0 WHERE id = ?", id)
+	if err != nil {
+		return fmt.Errorf("eliminar seccion de publicidad: %w", err)
+	}
+	return nil
+}
+
+
+
+func (r *PublicitySeccionRepository) FindByID(ctx context.Context, id int) (*model.Psecciones, error) {
+	var s model.Psecciones
+	err := r.db.GetContext(ctx, &s, "SELECT * FROM psecciones WHERE id = ?", id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("seccion de publicidad %d: %w", id, ErrNotFound)
+		}
+		return nil, fmt.Errorf("buscar seccion de publicidad por id: %w", err)
 	}
 	return &s, nil
 }

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/fin-ai/api/internal/middleware"
@@ -17,8 +18,19 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, payload, err := h.svc.Auth.Login(req.Email, req.Password)
+	if err := validate.Struct(req); err != nil {
+		handleValidationError(w, err)
+		return
+	}
+
+	ctx := r.Context()
+
+	token, payload, err := h.svc.Auth.Login(ctx, req.Email, req.Password)
 	if err != nil {
+		slog.Warn("login failed",
+			"email", req.Email,
+			"ip", r.RemoteAddr,
+		)
 		respondJSON(w, http.StatusOK, APIResponse{
 			Success: false,
 			Message: "credenciales inválidas",
@@ -48,7 +60,9 @@ func (h *Handlers) RenewToken(w http.ResponseWriter, r *http.Request) {
 		Apellidos: claims.Apellidos,
 	}
 
-	token, err := h.svc.Auth.GenerateToken(payload)
+	ctx := r.Context()
+
+	token, err := h.svc.Auth.GenerateToken(ctx, payload)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al renovar token")
 		return
@@ -62,12 +76,12 @@ func (h *Handlers) RenewToken(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Nombres   string `json:"nombres" validate:"required"`
-		Apellidos string `json:"apellidos" validate:"required"`
-		Correo    string `json:"correo" validate:"required,email"`
+		Nombres   string `json:"nombres" validate:"required,max=30,name"`
+		Apellidos string `json:"apellidos" validate:"required,max=30,name"`
+		Correo    string `json:"correo" validate:"required,max=80,email"`
 		Password  string `json:"password" validate:"required,min=8"`
-		DNI       string `json:"dni,omitempty"`
-		TMovil    string `json:"tmovil,omitempty"`
+		DNI       string `json:"dni,omitempty" validate:"omitempty,max=20"`
+		TMovil    string `json:"tmovil,omitempty" validate:"omitempty,max=22"`
 		Captcha   string `json:"captcha"`
 	}
 
@@ -77,16 +91,18 @@ func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := validate.Struct(req); err != nil {
-		respondError(w, http.StatusBadRequest, "datos inválidos")
+		handleValidationError(w, err)
 		return
 	}
 
-	if err := h.svc.Captcha.Verify(req.Captcha); err != nil {
+	ctx := r.Context()
+
+	if err := h.svc.Captcha.Verify(ctx, req.Captcha); err != nil {
 		respondError(w, http.StatusBadRequest, "captcha inválido")
 		return
 	}
 
-	existing, err := h.repos.Usuarios.FindByEmail(req.Correo)
+	existing, err := h.repos.Usuarios.FindByEmail(ctx, req.Correo)
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
 		respondError(w, http.StatusInternalServerError, "error al verificar usuario")
 		return
@@ -96,7 +112,7 @@ func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	hash, err := h.svc.Auth.HashPassword(req.Password)
+	hash, err := h.svc.Auth.HashPassword(ctx, req.Password)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al procesar registro")
 		return
@@ -112,7 +128,7 @@ func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 		Estatus:   1,
 	}
 
-	id, err := h.repos.Usuarios.Create(user)
+	id, err := h.repos.Usuarios.Create(ctx, user)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al crear usuario")
 		return
@@ -126,7 +142,7 @@ func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 		Apellidos: req.Apellidos,
 	}
 
-	token, err := h.svc.Auth.GenerateToken(payload)
+	token, err := h.svc.Auth.GenerateToken(ctx, payload)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al generar token")
 		return

@@ -1,6 +1,9 @@
 package repository
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -33,63 +36,92 @@ var publicidadColumns = `
 	idusuario
 `
 
-func (r *PublicidadRepository) ListAll() ([]model.Publicidad, error) {
+
+
+
+
+func (r *PublicidadRepository) FindAll(ctx context.Context) ([]model.Publicidad, error) {
 	var ads []model.Publicidad
-	err := r.db.Select(&ads, "SELECT"+publicidadColumns+"FROM publicidad ORDER BY fregistro DESC")
-	return ads, err
+	err := r.db.SelectContext(ctx, &ads, "SELECT"+publicidadColumns+"FROM publicidad ORDER BY fregistro DESC")
+	if err != nil {
+		return nil, fmt.Errorf("listar publicidad: %w", err)
+	}
+	return ads, nil
 }
 
-func (r *PublicidadRepository) ListActive() ([]model.Publicidad, error) {
+func (r *PublicidadRepository) FindActive(ctx context.Context) ([]model.Publicidad, error) {
 	var ads []model.Publicidad
-	err := r.db.Select(&ads, "SELECT"+publicidadColumns+"FROM publicidad WHERE estatus = 1 ORDER BY fregistro DESC")
-	return ads, err
+	err := r.db.SelectContext(ctx, &ads, "SELECT"+publicidadColumns+"FROM publicidad WHERE estatus = 1 ORDER BY fregistro DESC")
+	if err != nil {
+		return nil, fmt.Errorf("listar publicidad activa: %w", err)
+	}
+	return ads, nil
 }
 
-func (r *PublicidadRepository) ListByUser(userID int, onlyMine bool) ([]model.Publicidad, error) {
+
+
+func (r *PublicidadRepository) FindByUser(ctx context.Context, userID int, onlyMine bool) ([]model.Publicidad, error) {
 	var ads []model.Publicidad
 	if onlyMine {
-		err := r.db.Select(&ads, "SELECT"+publicidadColumns+"FROM publicidad WHERE idusuario = ? ORDER BY fregistro DESC", userID)
-		return ads, err
+		err := r.db.SelectContext(ctx, &ads, "SELECT"+publicidadColumns+"FROM publicidad WHERE idusuario = ? ORDER BY fregistro DESC", userID)
+		if err != nil {
+			return nil, fmt.Errorf("listar publicidad por usuario: %w", err)
+		}
+		return ads, nil
 	}
-	return r.ListAll()
+	return r.FindAll(ctx)
 }
 
-func (r *PublicidadRepository) FindByID(id int) (*model.Publicidad, error) {
+
+
+func (r *PublicidadRepository) FindByID(ctx context.Context, id int) (*model.Publicidad, error) {
 	var ad model.Publicidad
-	err := r.db.Get(&ad, "SELECT"+publicidadColumns+"FROM publicidad WHERE id = ?", id)
+	err := r.db.GetContext(ctx, &ad, "SELECT"+publicidadColumns+"FROM publicidad WHERE id = ?", id)
 	if err != nil {
-		return nil, err
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("publicidad %d: %w", id, ErrNotFound)
+		}
+		return nil, fmt.Errorf("buscar publicidad por id: %w", err)
 	}
 	return &ad, nil
 }
 
-func (r *PublicidadRepository) Create(ad *model.Publicidad) (int64, error) {
-	result, err := r.db.Exec(`
+func (r *PublicidadRepository) Create(ctx context.Context, ad *model.Publicidad) (int64, error) {
+	result, err := r.db.ExecContext(ctx, `
 		INSERT INTO publicidad (titulo, subtitulo, info, link, contacto, dias, estatus, idsubcategoria, idppublicidad, idusuario, fregistro)
 		VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?,0), ?, ?, NOW())`,
 		ad.Titulo, ad.Subtitulo, ad.Info, ad.Link, ad.Contacto, ad.Dias, ad.Estatus, ad.IDSubcategoria, ad.IDPpublicidad, ad.IDUsuario)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("crear publicidad: %w", err)
 	}
 	return result.LastInsertId()
 }
 
-func (r *PublicidadRepository) Update(ad *model.Publicidad) error {
-	_, err := r.db.Exec(`
+func (r *PublicidadRepository) Update(ctx context.Context, ad *model.Publicidad) error {
+	_, err := r.db.ExecContext(ctx, `
 		UPDATE publicidad SET titulo=?, subtitulo=?, info=?, link=?, contacto=?, dias=?, estatus=?, idsubcategoria=NULLIF(?,0), idppublicidad=?
 		WHERE id=?`,
 		ad.Titulo, ad.Subtitulo, ad.Info, ad.Link, ad.Contacto, ad.Dias, ad.Estatus, ad.IDSubcategoria, ad.IDPpublicidad, ad.ID)
-	return err
+	if err != nil {
+		return fmt.Errorf("actualizar publicidad: %w", err)
+	}
+	return nil
 }
 
-func (r *PublicidadRepository) UpdateImage(id int, imagen string) error {
-	_, err := r.db.Exec("UPDATE publicidad SET imagen = ? WHERE id = ?", imagen, id)
-	return err
+func (r *PublicidadRepository) UpdateImage(ctx context.Context, id int, imagen string) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE publicidad SET imagen = ? WHERE id = ?", imagen, id)
+	if err != nil {
+		return fmt.Errorf("actualizar imagen de publicidad: %w", err)
+	}
+	return nil
 }
 
-func (r *PublicidadRepository) SoftDelete(id int) error {
-	_, err := r.db.Exec("UPDATE publicidad SET estatus = 0 WHERE id = ?", id)
-	return err
+func (r *PublicidadRepository) Delete(ctx context.Context, id int) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE publicidad SET estatus = 0 WHERE id = ?", id)
+	if err != nil {
+		return fmt.Errorf("eliminar publicidad: %w", err)
+	}
+	return nil
 }
 
 type SearchResult struct {
@@ -105,21 +137,24 @@ type AdUploadConstraints struct {
 	MaxWeightMB int `db:"maxweightmb"`
 }
 
-func (r *PublicidadRepository) GetUploadConstraints(adID int) (*AdUploadConstraints, error) {
+func (r *PublicidadRepository) GetUploadConstraints(ctx context.Context, adID int) (*AdUploadConstraints, error) {
 	var c AdUploadConstraints
-	err := r.db.Get(&c, `
+	err := r.db.GetContext(ctx, &c, `
 		SELECT t.maxfiles, t.maxwidth, t.maxheight, t.maxweightmb
 		FROM publicidad a
 		JOIN ppublicidad p ON p.id = a.idppublicidad
 		JOIN tpublicidad t ON t.id = p.idtpublicidad
 		WHERE a.id = ?`, adID)
 	if err != nil {
-		return nil, err
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("restricciones de publicidad %d: %w", adID, ErrNotFound)
+		}
+		return nil, fmt.Errorf("obtener restricciones de publicidad: %w", err)
 	}
 	return &c, nil
 }
 
-func (r *PublicidadRepository) Search(page, numRows int, searchPhrase string) (*SearchResult, error) {
+func (r *PublicidadRepository) Search(ctx context.Context, page, numRows int, searchPhrase string) (*SearchResult, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -145,15 +180,15 @@ func (r *PublicidadRepository) Search(page, numRows int, searchPhrase string) (*
 	argsData := append(args, numRows, offset)
 
 	var total int
-	err := r.db.Get(&total, countQuery, args...)
+	err := r.db.GetContext(ctx, &total, countQuery, args...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("contar publicidad: %w", err)
 	}
 
 	var ads []model.Publicidad
-	err = r.db.Select(&ads, dataQuery, argsData...)
+	err = r.db.SelectContext(ctx, &ads, dataQuery, argsData...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("buscar publicidad: %w", err)
 	}
 
 	totalPages := (total + numRows - 1) / numRows
