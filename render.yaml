@@ -54,6 +54,6 @@ services:
       - key: SMTP_FROM
         value: "Fondo Interactivo de Negocios C.A."
       - key: BASE_URL
-        value: https://fondointeractivodenegocios.com
+        sync: false
       - key: FILE_UPLOAD_PATH
         value: /uploads
