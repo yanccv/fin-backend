@@ -1,0 +1,59 @@
+services:
+  - type: web
+    name: fin-api
+    runtime: go
+    plan: free
+    rootDir: backend
+    buildCommand: go build -o app -ldflags="-s -w" ./cmd/api/
+    startCommand: ./app
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: 10000
+      - key: LOG_LEVEL
+        value: info
+      - key: DB_FIN_HOST
+        sync: false
+      - key: DB_FIN_PORT
+        value: 3306
+      - key: DB_FIN_USER
+        sync: false
+      - key: DB_FIN_PASSWORD
+        sync: false
+      - key: DB_FIN_NAME
+        value: fondoint_site
+      - key: DB_CHAMILO_HOST
+        sync: false
+      - key: DB_CHAMILO_PORT
+        value: 3306
+      - key: DB_CHAMILO_USER
+        sync: false
+      - key: DB_CHAMILO_PASSWORD
+        sync: false
+      - key: DB_CHAMILO_NAME
+        value: fondoint_chamilo
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_SECRET
+        sync: false
+      - key: PAYPAL_MODE
+        value: live
+      - key: CAPTCHA_SECRET
+        sync: false
+      - key: SMTP_HOST
+        value: mail.fondointeractivodenegocios.com
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_USER
+        value: contacto@fondointeractivodenegocios.com
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        value: "Fondo Interactivo de Negocios C.A."
+      - key: BASE_URL
+        value: https://fondointeractivodenegocios.com
+      - key: FILE_UPLOAD_PATH
+        value: /tmp/uploads

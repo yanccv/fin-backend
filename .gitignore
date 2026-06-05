@@ -2,6 +2,9 @@
 bin/
 api
 api.exe
+fin-api
+fin-api-bin
+*.test
 
 # IDE
 .idea/
@@ -14,6 +17,7 @@ uploads/
 # Env
 .env
 .env.local
+.env.remoto
 
 # OS
 .DS_Store
