@@ -1,11 +1,11 @@
 services:
   - type: web
     name: fin-api
-    runtime: go
+    runtime: docker
     plan: free
     rootDir: .
-    buildCommand: go build -o app -ldflags="-s -w" ./cmd/api/
-    startCommand: ./app
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
@@ -56,4 +56,4 @@ services:
       - key: BASE_URL
         value: https://fondointeractivodenegocios.com
       - key: FILE_UPLOAD_PATH
-        value: /tmp/uploads
+        value: /uploads
