@@ -38,8 +38,17 @@ services:
       start_period: 30s
 
 volumes:
-  mysql-data:
-  uploads:
+  uploads:           #Codigo del Sitio
+    driver_opts:
+      type: "none"
+      o: "bind"
+      device: "/var/www/html/uploads"
+      
+  mysql-data:    #Data del Mysql
+    driver_opts:
+      type: "none"
+      o: "bind"
+      device: "/var/lib/mysql"
 
 networks:
   finai-net:
