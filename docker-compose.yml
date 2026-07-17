@@ -22,7 +22,7 @@ services:
     container_name: finai-db
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_FIN_PASSWORD:-changeme}
+      MYSQL_ROOT_PASSWORD: ${MYQL_PASSWORD}
       MYSQL_DATABASE: ${DB_FIN_NAME:-fin}
     ports:
       - "3307:3306"
@@ -43,7 +43,7 @@ volumes:
       type: "none"
       o: "bind"
       device: "/var/www/html/uploads"
-      
+
   mysql-data:    #Data del Mysql
     driver_opts:
       type: "none"
