@@ -23,7 +23,6 @@ RUN adduser -D -g '' appuser
 WORKDIR /app
 
 COPY --from=builder /build/fin-api .
-COPY --from=builder /build/.env.example .env.example
 
 RUN mkdir -p /app/uploads && chown -R appuser:appuser /app
 
