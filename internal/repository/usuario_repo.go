@@ -70,9 +70,9 @@ func (r *UsuarioRepository) Create(ctx context.Context, u *model.Usuario) (int64
 
 func (r *UsuarioRepository) Update(ctx context.Context, u *model.Usuario) error {
 	_, err := r.db.ExecContext(ctx, `
-		UPDATE usuarios SET dni=?, nombres=?, apellidos=?, correo=?, tmovil=?, tfijo=?, ciudad=?, direccion=?, soy=?, idciudad=?, idprofesion=?
+		UPDATE usuarios SET dni=?, nombres=?, apellidos=?, correo=?, tmovil=?, tfijo=?, ciudad=?, direccion=?, foto=?, soy=?, idciudad=?, idprofesion=?
 		WHERE id=?`,
-		u.DNI, u.Nombres, u.Apellidos, u.Correo, u.TMovil, u.TFijo, u.Ciudad, u.Direccion, u.Soy, u.IDCiudad, u.IDProfesion, u.ID)
+		u.DNI, u.Nombres, u.Apellidos, u.Correo, u.TMovil, u.TFijo, u.Ciudad, u.Direccion, u.Foto, u.Soy, u.IDCiudad, u.IDProfesion, u.ID)
 	if err != nil {
 		return fmt.Errorf("actualizar usuario: %w", err)
 	}
