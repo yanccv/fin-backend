@@ -283,6 +283,7 @@ func (h *Handlers) SaveProfessionalProfile(w http.ResponseWriter, r *http.Reques
 	ctx := r.Context()
 	userID := claims.ID
 
+	var newFoto string
 	file, header, err := r.FormFile("foto")
 	if err == nil {
 		defer file.Close()
@@ -293,10 +294,11 @@ func (h *Handlers) SaveProfessionalProfile(w http.ResponseWriter, r *http.Reques
 				user.Foto = path
 				if err := h.repos.Usuarios.Update(ctx, user); err != nil {
 					slog.Warn("actualizar foto usuario", "userID", userID, "error", err)
+				} else {
+					newFoto = path
 				}
 			}
 		}
-		_ = path
 	}
 
 	estudiosJSON := r.FormValue("estudios")
@@ -347,7 +349,7 @@ func (h *Handlers) SaveProfessionalProfile(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	respondSuccessMsg(w, "perfil actualizado")
+	respondSuccess(w, map[string]string{"foto": newFoto})
 }
 
 func (h *Handlers) AddEducation(w http.ResponseWriter, r *http.Request) {
