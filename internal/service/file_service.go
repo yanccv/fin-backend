@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/fin-ai/api/internal/config"
 )
@@ -27,9 +28,12 @@ func (s *FileService) SaveUpload(ctx context.Context, basePath, filename string,
 		return "", fmt.Errorf("crear directorio: %w", err)
 	}
 
-	// Sanitize nombre de archivo
+	// Sanitize nombre de archivo + sufijo anti-cache
 	safe := filepath.Base(filename)
 	safe = strings.ReplaceAll(safe, " ", "_")
+	ext := filepath.Ext(safe)
+	base := strings.TrimSuffix(safe, ext)
+	safe = fmt.Sprintf("%s_%d%s", base, time.Now().UnixMilli(), ext)
 	destPath := filepath.Join(destDir, safe)
 
 	f, err := os.Create(destPath)

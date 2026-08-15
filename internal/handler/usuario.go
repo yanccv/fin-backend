@@ -285,17 +285,28 @@ func (h *Handlers) SaveProfessionalProfile(w http.ResponseWriter, r *http.Reques
 
 	var newFoto string
 	file, header, err := r.FormFile("foto")
+	if err != nil {
+		slog.Info("savePerfilProfesional: no file in form", "userID", userID, "error", err)
+	}
 	if err == nil {
 		defer file.Close()
+		slog.Info("savePerfilProfesional: file received", "userID", userID, "filename", header.Filename, "size", header.Size)
 		path, err := h.svc.File.SaveUpload(ctx, "usuarios/fotos", header.Filename, file)
+		if err != nil {
+			slog.Warn("savePerfilProfesional: save upload error", "userID", userID, "error", err)
+		}
 		if err == nil {
 			user, err := h.repos.Usuarios.FindByID(ctx, userID)
+			if err != nil {
+				slog.Warn("savePerfilProfesional: find user error", "userID", userID, "error", err)
+			}
 			if err == nil {
 				user.Foto = path
 				if err := h.repos.Usuarios.Update(ctx, user); err != nil {
 					slog.Warn("actualizar foto usuario", "userID", userID, "error", err)
 				} else {
 					newFoto = path
+					slog.Info("savePerfilProfesional: foto updated", "userID", userID, "path", path)
 				}
 			}
 		}
@@ -349,7 +360,11 @@ func (h *Handlers) SaveProfessionalProfile(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	respondSuccess(w, map[string]string{"foto": newFoto})
+	respondJSON(w, http.StatusOK, APIResponse{
+		Success: true,
+		Data:    map[string]string{"foto": newFoto},
+		Message: "perfil actualizado",
+	})
 }
 
 func (h *Handlers) AddEducation(w http.ResponseWriter, r *http.Request) {
