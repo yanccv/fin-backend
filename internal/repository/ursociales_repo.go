@@ -29,7 +29,10 @@ func (r *UrsocialesRepository) FindByUser(ctx context.Context, userID int) ([]Rs
 		 LEFT JOIN ursociales u ON u.idrsocial = r.id AND u.idusuario = ? AND u.estatus = 1
 		 WHERE r.estatus = 1
 		 ORDER BY r.nombre`, userID)
-	return items, fmt.Errorf("listar redes por usuario: %w", err)
+	if err != nil {
+		return nil, fmt.Errorf("listar redes por usuario: %w", err)
+	}
+	return items, nil
 }
 
 func (r *UrsocialesRepository) Upsert(ctx context.Context, userID, socialID int, url string) error {
