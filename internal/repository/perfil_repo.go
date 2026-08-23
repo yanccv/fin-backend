@@ -27,6 +27,19 @@ func (r *PerfilRepository) List(ctx context.Context) ([]model.Perfil, error) {
 	return items, nil
 }
 
+// FindByName busca un perfil por su nombre (e.g. "Usuario" para el default).
+func (r *PerfilRepository) FindByName(ctx context.Context, name string) (*model.Perfil, error) {
+	var p model.Perfil
+	err := r.db.GetContext(ctx, &p, "SELECT id, perfil, estatus, admin FROM perfiles WHERE perfil = ? AND estatus = 1 LIMIT 1", name)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("perfil %q: %w", name, ErrNotFound)
+		}
+		return nil, fmt.Errorf("buscar perfil por nombre: %w", err)
+	}
+	return &p, nil
+}
+
 
 
 func (r *PerfilRepository) FindByUser(ctx context.Context, userID int) ([]model.Perfil, error) {

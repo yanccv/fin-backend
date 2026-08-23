@@ -21,19 +21,28 @@ func NewSubcategoriaRepository(db *sqlx.DB) *SubcategoriaRepository {
 func (r *SubcategoriaRepository) FindActive(ctx context.Context) ([]model.Subcategoria, error) {
 	var subs []model.Subcategoria
 	err := r.db.SelectContext(ctx, &subs, "SELECT * FROM subcategorias WHERE estatus = 1 ORDER BY subcategoria")
-	return subs, fmt.Errorf("listar subcategorias activas: %w", err)
+	if err != nil {
+		return nil, fmt.Errorf("listar subcategorias activas: %w", err)
+	}
+	return subs, nil
 }
 
 func (r *SubcategoriaRepository) FindAll(ctx context.Context) ([]model.Subcategoria, error) {
 	var subs []model.Subcategoria
 	err := r.db.SelectContext(ctx, &subs, "SELECT * FROM subcategorias ORDER BY subcategoria")
-	return subs, fmt.Errorf("listar subcategorias: %w", err)
+	if err != nil {
+		return nil, fmt.Errorf("listar subcategorias: %w", err)
+	}
+	return subs, nil
 }
 
 func (r *SubcategoriaRepository) FindByCategoria(ctx context.Context, categoriaID int) ([]model.Subcategoria, error) {
 	var subs []model.Subcategoria
 	err := r.db.SelectContext(ctx, &subs, "SELECT * FROM subcategorias WHERE idcategoria = ? AND estatus = 1 ORDER BY subcategoria", categoriaID)
-	return subs, fmt.Errorf("buscar subcategorias por categoria: %w", err)
+	if err != nil {
+		return nil, fmt.Errorf("buscar subcategorias por categoria: %w", err)
+	}
+	return subs, nil
 }
 
 func (r *SubcategoriaRepository) FindByID(ctx context.Context, id int) (*model.Subcategoria, error) {
@@ -58,10 +67,16 @@ func (r *SubcategoriaRepository) Create(ctx context.Context, s *model.Subcategor
 
 func (r *SubcategoriaRepository) Update(ctx context.Context, s *model.Subcategoria) error {
 	_, err := r.db.ExecContext(ctx, "UPDATE subcategorias SET subcategoria = ?, idcategoria = ?, estatus = ? WHERE id = ?", s.Subcategoria, s.IDCategoria, s.Estatus, s.ID)
-	return fmt.Errorf("actualizar subcategoria: %w", err)
+	if err != nil {
+		return fmt.Errorf("actualizar subcategoria: %w", err)
+	}
+	return nil
 }
 
 func (r *SubcategoriaRepository) Delete(ctx context.Context, id int) error {
 	_, err := r.db.ExecContext(ctx, "UPDATE subcategorias SET estatus = 0 WHERE id = ?", id)
-	return fmt.Errorf("eliminar subcategoria: %w", err)
+	if err != nil {
+		return fmt.Errorf("eliminar subcategoria: %w", err)
+	}
+	return nil
 }

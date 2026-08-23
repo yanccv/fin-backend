@@ -52,15 +52,13 @@ func (h *Handlers) RenewToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	payload := &service.TokenPayload{
-		ID:        claims.ID,
-		DNI:       claims.DNI,
-		Correo:    claims.Correo,
-		Nombres:   claims.Nombres,
-		Apellidos: claims.Apellidos,
-	}
-
 	ctx := r.Context()
+
+	payload, err := h.svc.Auth.ResolvePayload(ctx, claims.ID)
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "error al renovar token")
+		return
+	}
 
 	token, err := h.svc.Auth.GenerateToken(ctx, payload)
 	if err != nil {
@@ -71,6 +69,7 @@ func (h *Handlers) RenewToken(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, APIResponse{
 		Success: true,
 		Token:   token,
+		Data:    []*service.TokenPayload{payload},
 	})
 }
 
@@ -134,12 +133,17 @@ func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	payload := &service.TokenPayload{
-		ID:        int(id),
-		DNI:       req.DNI,
-		Correo:    req.Correo,
-		Nombres:   req.Nombres,
-		Apellidos: req.Apellidos,
+	// Asignar perfil por defecto ("Usuario") al nuevo registro.
+	if defaultProfile, err := h.repos.Perfil.FindByName(ctx, "Usuario"); err == nil {
+		if err := h.repos.Usuarios.AssignProfiles(ctx, int(id), []int{defaultProfile.ID}); err != nil {
+			slog.Warn("asignar perfil por defecto", "userID", id, "error", err)
+		}
+	}
+
+	payload, err := h.svc.Auth.ResolvePayload(ctx, int(id))
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "error al resolver perfil")
+		return
 	}
 
 	token, err := h.svc.Auth.GenerateToken(ctx, payload)

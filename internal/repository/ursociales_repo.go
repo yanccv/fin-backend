@@ -41,12 +41,18 @@ func (r *UrsocialesRepository) Upsert(ctx context.Context, userID, socialID int,
 		 VALUES (?, ?, ?, 1)
 		 ON DUPLICATE KEY UPDATE url = VALUES(url), estatus = 1`,
 		socialID, userID, url)
-	return fmt.Errorf("actualizar enlace red social: %w", err)
+	if err != nil {
+		return fmt.Errorf("actualizar enlace red social: %w", err)
+	}
+	return nil
 }
 
 func (r *UrsocialesRepository) Delete(ctx context.Context, userID, socialID int) error {
 	_, err := r.db.ExecContext(ctx,
 		"DELETE FROM ursociales WHERE idrsocial = ? AND idusuario = ?",
 		socialID, userID)
-	return fmt.Errorf("eliminar enlace red social: %w", err)
+	if err != nil {
+		return fmt.Errorf("eliminar enlace red social: %w", err)
+	}
+	return nil
 }

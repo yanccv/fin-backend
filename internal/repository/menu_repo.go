@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -169,6 +170,81 @@ func (r *MenuRepository) FindByUser(ctx context.Context, userID int) ([]*model.M
 	}
 
 	return roots, nil
+}
+
+// FindPermissionsByUser resuelve el mapa de permisos por menú de un usuario,
+// fusionando los permisos base de sus perfiles (uperfiles) con los overrides
+// por-usuario (musuarios). El override del usuario tiene prioridad sobre el
+// default del perfil para el mismo menú.
+func (r *MenuRepository) FindPermissionsByUser(ctx context.Context, userID int) (map[int]map[string]bool, error) {
+	var base []struct {
+		IDMenu   int    `db:"idmenu"`
+		Permisos string `db:"permisos"`
+	}
+	err := r.db.SelectContext(ctx, &base, `
+		SELECT up.idmenu, COALESCE(up.permisos, '[]') AS permisos
+		FROM uperfiles up
+		INNER JOIN dtusuarios d ON d.idperfil = up.idperfil AND d.estatus = 1
+		WHERE d.idusuario = ? AND up.estatus = 1`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("resolver permisos base por usuario: %w", err)
+	}
+
+	var overrides []struct {
+		IDMenu   int    `db:"idmenu"`
+		Permisos string `db:"permisos"`
+	}
+	err = r.db.SelectContext(ctx, &overrides, `
+		SELECT up.idmenu, COALESCE(mp.permisos, '[]') AS permisos
+		FROM musuarios mp
+		INNER JOIN uperfiles up ON up.id = mp.iduperfiles AND up.estatus = 1
+		WHERE mp.idusuario = ? AND mp.estatus = 1`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("resolver overrides por usuario: %w", err)
+	}
+
+	result := make(map[int]map[string]bool)
+
+	mergeJSON := func(menuID int, raw string) {
+		var items []map[string]bool
+		if err := json.Unmarshal([]byte(raw), &items); err != nil {
+			return
+		}
+		if result[menuID] == nil {
+			result[menuID] = make(map[string]bool)
+		}
+		for _, item := range items {
+			for k, v := range item {
+				result[menuID][k] = result[menuID][k] || v
+			}
+		}
+	}
+
+	for _, row := range base {
+		mergeJSON(row.IDMenu, row.Permisos)
+	}
+
+	overrideByMenu := make(map[int]map[string]bool)
+	for _, row := range overrides {
+		var items []map[string]bool
+		if err := json.Unmarshal([]byte(row.Permisos), &items); err != nil {
+			continue
+		}
+		if overrideByMenu[row.IDMenu] == nil {
+			overrideByMenu[row.IDMenu] = make(map[string]bool)
+		}
+		for _, item := range items {
+			for k, v := range item {
+				overrideByMenu[row.IDMenu][k] = v
+			}
+		}
+	}
+
+	for menuID, perms := range overrideByMenu {
+		result[menuID] = perms
+	}
+
+	return result, nil
 }
 
 func (r *MenuRepository) AssignToProfile(ctx context.Context, profileID int, menus []MenuPermissionItem) error {

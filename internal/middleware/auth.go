@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fin-ai/api/internal/model"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -14,11 +15,14 @@ type contextKey string
 const UserDataKey contextKey = "user-data"
 
 type UserClaims struct {
-	ID        int    `json:"id"`
-	DNI       string `json:"dni"`
-	Correo    string `json:"correo"`
-	Nombres   string `json:"nombres"`
-	Apellidos string `json:"apellidos"`
+	ID        int                   `json:"id"`
+	DNI       string                `json:"dni"`
+	Correo    string                `json:"correo"`
+	Nombres   string                `json:"nombres"`
+	Apellidos string                `json:"apellidos"`
+	Perfiles  []model.Perfil        `json:"perfiles,omitempty"`
+	Admin     bool                  `json:"admin"`
+	Permisos  map[int]map[string]bool `json:"permisos,omitempty"`
 	jwt.RegisteredClaims
 }
 

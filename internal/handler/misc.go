@@ -923,14 +923,8 @@ func (h *Handlers) ListEstados(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListPermisos(w http.ResponseWriter, r *http.Request) {
-	idStr := chi.URLParam(r, "id")
-	id, err := strconv.Atoi(idStr)
-	if err != nil {
-		respondError(w, http.StatusBadRequest, "id inválido")
-		return
-	}
 	ctx := r.Context()
-	items, err := h.repos.Permiso.ListByProfile(ctx, id)
+	items, err := h.repos.Permiso.ListCatalog(ctx)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al listar permisos")
 		return

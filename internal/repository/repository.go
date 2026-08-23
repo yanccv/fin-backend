@@ -41,6 +41,7 @@ type Repositories struct {
 	Impuesto          *ImpuestoRepository
 	Estado            *EstadoRepository
 	Permiso           *PermisoRepository
+	Musuario          *MusuarioRepository
 }
 
 func NewRepositories(cfg *config.Config) (*Repositories, error) {
@@ -96,6 +97,7 @@ func NewRepositories(cfg *config.Config) (*Repositories, error) {
 		Impuesto:          NewImpuestoRepository(finDB),
 		Estado:            NewEstadoRepository(finDB),
 		Permiso:           NewPermisoRepository(finDB),
+		Musuario:          NewMusuarioRepository(finDB),
 	}, nil
 }
 

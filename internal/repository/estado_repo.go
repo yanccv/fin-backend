@@ -42,6 +42,16 @@ func (r *PermisoRepository) ListByProfile(ctx context.Context, profileID int) ([
 	return items, nil
 }
 
+// ListCatalog devuelve el catálogo de acciones de permiso disponibles (permisosa).
+func (r *PermisoRepository) ListCatalog(ctx context.Context) ([]model.Permiso, error) {
+	var items []model.Permiso
+	err := r.db.SelectContext(ctx, &items, "SELECT id, permiso, estatus AS idperfil FROM permisosa WHERE estatus = 1 ORDER BY id")
+	if err != nil {
+		return nil, fmt.Errorf("listar catálogo de permisos: %w", err)
+	}
+	return items, nil
+}
+
 func (r *PermisoRepository) Upsert(ctx context.Context, profileID int, permisos []string) error {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {

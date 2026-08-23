@@ -86,11 +86,14 @@ func Setup(r chi.Router, h *handler.Handlers) {
 			auth.Use(middleware.Auth(secret))
 
 			auth.Get("/usuarios", h.ListUsers)
-			auth.Get("/usuarios/list", h.ListUsers)
 			auth.Post("/usuarios/update", h.UpdateUser)
 			auth.Put("/usuarios/update", h.UpdateUser)
 			auth.Put("/usuarios/updatepass", h.UpdatePassword)
-			auth.Get("/usuarios/searchUsers", h.SearchUsers)
+
+			// Control de accesos: listado/gestión de usuarios exige visibilidad
+			// del menú "Listado de Usuarios" (id 23).
+			auth.With(h.RequirePermission(23, "visibility")).Get("/usuarios/list", h.ListUsers)
+			auth.With(h.RequirePermission(23, "visibility")).Get("/usuarios/searchUsers", h.SearchUsers)
 
 			auth.Post("/usuarios/addFormacion", h.AddEducation)
 			auth.Delete("/usuarios/deleteFormacion", h.DeleteEducation)
@@ -154,21 +157,27 @@ func Setup(r chi.Router, h *handler.Handlers) {
 			auth.Delete("/rsociales/deleteRss/{id}", h.DeleteSocialNetwork)
 
 			auth.Get("/menu/list", h.ListMenus)
-			auth.Post("/menu/add", h.CreateMenu)
-			auth.Post("/menu/edit", h.UpdateMenu)
-			auth.Post("/menu/move", h.ReorderMenu)
 			auth.Get("/menu/listByUser/{idUsuario}", h.ListMenusByUser)
+
+			// Gestión de menús (id 17) y perfiles (id 18) restringida por permiso.
+			auth.With(h.RequirePermission(17, "add")).Post("/menu/add", h.CreateMenu)
+			auth.With(h.RequirePermission(17, "edit")).Post("/menu/edit", h.UpdateMenu)
+			auth.With(h.RequirePermission(17, "edit")).Post("/menu/move", h.ReorderMenu)
 
 			auth.Get("/perfiles/userlist/{idUsuario}", h.GetUserProfiles)
 			auth.Get("/aasesoria/available/{id}", h.ListAvailableAreas)
 			auth.Get("/perfiles/list", h.ListProfiles)
 			auth.Get("/perfiles/getMenus/{idPerfil}", h.GetProfileMenus)
-			auth.Post("/perfiles/add", h.SaveProfile)
-			auth.Post("/perfiles/edit", h.SaveProfile)
-			auth.Post("/perfiles/saveMenus", h.SaveProfileMenus)
-			auth.Delete("/perfiles/delete/{id}", h.DeleteProfile)
+			auth.With(h.RequirePermission(18, "add")).Post("/perfiles/add", h.SaveProfile)
+			auth.With(h.RequirePermission(18, "edit")).Post("/perfiles/edit", h.SaveProfile)
+			auth.With(h.RequirePermission(18, "edit")).Post("/perfiles/saveMenus", h.SaveProfileMenus)
+			auth.With(h.RequirePermission(18, "delete")).Delete("/perfiles/delete/{id}", h.DeleteProfile)
 
+			auth.Get("/permisos/me", h.GetMyPermissions)
 			auth.Get("/permisos/list/{id}", h.ListPermisos)
+			auth.With(h.RequirePermission(18, "visibility")).Get("/permisos/overrides/{idUsuario}", h.ListUserOverrides)
+			auth.With(h.RequirePermission(18, "edit")).Post("/permisos/overrides", h.SaveUserOverrides)
+			auth.With(h.RequirePermission(18, "edit")).Delete("/permisos/overrides/{idUsuario}/{idMenu}", h.DeleteUserOverride)
 
 			auth.Post("/entes", h.CreateEntity)
 			auth.Post("/entes/add", h.CreateEntity)

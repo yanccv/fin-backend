@@ -29,5 +29,8 @@ func (r *ImpuestoRepository) Create(ctx context.Context, i *model.Impuesto) (int
 func (r *ImpuestoRepository) FindAll(ctx context.Context) ([]model.Impuesto, error) {
 	var items []model.Impuesto
 	err := r.db.SelectContext(ctx, &items, "SELECT * FROM impuestos WHERE estatus = 1 ORDER BY descripcion")
-	return items, fmt.Errorf("listar impuestos: %w", err)
+	if err != nil {
+		return nil, fmt.Errorf("listar impuestos: %w", err)
+	}
+	return items, nil
 }
