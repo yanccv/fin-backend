@@ -73,11 +73,11 @@
 
 ## Fase 5 — Infraestructura y cutover
 
-- [ ] `docker-compose.yml`: servicio db → `postgres:16-alpine` + healthcheck `pg_isready`
-- [ ] Backups: `pg_dump` programado reemplaza dump MySQL
-- [ ] `install.md` actualizado para VPS (cPanel marcado legacy)
-- [ ] Cutover en VPS: stop API → delta datos → start API→PG → smoke → tráfico
-- [ ] Rollback documentado (MySQL intacto; revertir env vars)
+- [x] `docker-compose.yml`: nuevo servicio `dbpg` (postgres:16-alpine + healthcheck `pg_isready`); `db` MySQL **retenido solo para chamilo**; api depende de ambos
+- [x] Backups: `deploy/backup-pg.sh` (`pg_dump -Fc`, retención 7 días, línea de cron incluida)
+- [x] `install.md`: arquitectura VPS Docker como vigente + checklist de cutover + rollback; flujo cPanel marcado LEGACY
+- [ ] **Cutover en VPS** — *manual, checklist en `install.md`:* levantar dbpg → aplicar baseline → migrar datos → build api → smoke → backups en cron
+- [x] Rollback documentado (MySQL intacto; revertir `DB_FIN_*` del `.env` y reiniciar `api`)
 
 ---
 
@@ -91,5 +91,6 @@
 | 2026-08-25 | 2 | pgx v5.10 integrado (fin=pgx, chamilo=mysql); 4 ON CONFLICT; 22 RETURNING id; 123 placeholders ?→\$n; suite integración **VERDE** contra Postgres |
 | 2026-08-25 | 3 | Suites -race verdes (unit+integración); smoke 8/8 sobre datos reales: login/RBAC/menús/rsociales/overrides/publicidad-dinámico/upsert-ON CONFLICT |
 | 2026-08-25 | 4* | Datos migrados (58/58 tablas, 0 diffs, secuencias OK, 0 huérfanas). Migrador propio TSV→COPY. Pendiente solo cutover VPS (Fase 5) |
+| 2026-08-25 | 5 | Compose con `dbpg`+healthcheck (MySQL retenido para chamilo), script backups pg_dump, install.md VPS. **Cutover VPS pendiente (manual)** — al completarlo: merge a master |
 
 > **Criterio de cierre de rama:** Fases 0–5 completas, suite de integración verde y smoke tests OK en entorno con datos reales migrados → merge a `master`.

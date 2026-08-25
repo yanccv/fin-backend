@@ -14,16 +14,41 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      dbpg:
+        condition: service_healthy
     networks:
       - finai-net
 
+  # PostgreSQL - base de datos principal `fin` (migracion 2026-08)
+  dbpg:
+    image: postgres:16-alpine
+    container_name: finai-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_FIN_PASSWORD}
+      POSTGRES_USER: ${DB_FIN_USER:-postgres}
+      POSTGRES_DB: ${DB_FIN_NAME:-fin}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    networks:
+      - finai-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_FIN_USER:-postgres} -d ${DB_FIN_NAME:-fin}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # MySQL - conservado SOLO para la BD fondoint_chamilo (LMS de terceros)
   db:
     image: mysql:8.4
     container_name: finai-db
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYQL_PASSWORD}
-      MYSQL_DATABASE: ${DB_FIN_NAME:-fin}
+      MYSQL_DATABASE: ${DB_CHAMILO_NAME:-fondoint_chamilo}
     ports:
       - "3307:3306"
     volumes:
@@ -44,7 +69,13 @@ volumes:
       o: "bind"
       device: "/var/www/html/uploads"
 
-  mysql-data:    #Data del Mysql
+  pg-data:           #Data del PostgreSQL (fin)
+    driver_opts:
+      type: "none"
+      o: "bind"
+      device: "/var/lib/pgsql"
+
+  mysql-data:    #Data del Mysql (fondoint_chamilo)
     driver_opts:
       type: "none"
       o: "bind"
