@@ -92,5 +92,6 @@
 | 2026-08-25 | 3 | Suites -race verdes (unit+integración); smoke 8/8 sobre datos reales: login/RBAC/menús/rsociales/overrides/publicidad-dinámico/upsert-ON CONFLICT |
 | 2026-08-25 | 4* | Datos migrados (58/58 tablas, 0 diffs, secuencias OK, 0 huérfanas). Migrador propio TSV→COPY. Pendiente solo cutover VPS (Fase 5) |
 | 2026-08-25 | 5 | Compose con `dbpg`+healthcheck (MySQL retenido para chamilo), script backups pg_dump, install.md VPS. **Cutover VPS pendiente (manual)** — al completarlo: merge a master |
+| 2026-08-25 | 5* | Simulacro local del cutover VERIFICADO: `dbpg` healthy con bind-mount `/var/lib/pgsql` (chown 70:70), baseline+datos vía `deploy/migrate-mysql-to-pg.py` (0 diffs), backup→restore roundtrip OK (58 tablas), imagen `api` construida desde la rama |
 
 > **Criterio de cierre de rama:** Fases 0–5 completas, suite de integración verde y smoke tests OK en entorno con datos reales migrados → merge a `master`.

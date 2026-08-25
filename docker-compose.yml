@@ -69,7 +69,7 @@ volumes:
       o: "bind"
       device: "/var/www/html/uploads"
 
-  pg-data:           #Data del PostgreSQL (fin)
+  pg-data:           #Data del PostgreSQL (fin) — el dir host debe existir: mkdir -p /var/lib/pgsql && chown 70:70
     driver_opts:
       type: "none"
       o: "bind"
