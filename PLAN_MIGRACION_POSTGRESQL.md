@@ -38,37 +38,17 @@
 
 ## Fase 2 — Cambios de código
 
-- [ ] Driver + DSN en `repository.go` (líneas 8, 48-51 fin / 58-61 chamilo sin cambios)
-- [ ] `go.mod`: quitar `go-sql-driver/mysql`, añadir `jackc/pgx/v5/stdlib`
-- [ ] Rewrites `ON DUPLICATE KEY UPDATE ... VALUES(col)` → `ON CONFLICT (...) DO UPDATE SET col = EXCLUDED.col`:
-  - [ ] `musuario_repo.go:59`
-  - [ ] `ursociales_repo.go:42`
-  - [ ] `menu_repo.go:270`
-  - [ ] `agenda_repo.go:71`
-- [ ] Rewrites `LastInsertId()` → `RETURNING id` (22 call sites):
-  - [ ] pedido_repo.go (2)
-  - [ ] publicity_type_repo.go (2)
-  - [ ] publicity_price_repo.go (2)
-  - [ ] entes_repo.go (1)
-  - [ ] formacion_repo.go (1)
-  - [ ] servicio_repo.go (1)
-  - [ ] suscripcion_repo.go (0 — crear usa otro patrón, verificar)
-  - [ ] categoria_repo.go (1)
-  - [ ] subcategoria_repo.go (1)
-  - [ ] usuario_repo.go (2)
-  - [ ] pagina_repo.go (1)
-  - [ ] menu_repo.go (1)
-  - [ ] agenda_repo.go (2)
-  - [ ] contacto_repo.go (1)
-  - [ ] rsociales_repo.go (1)
-  - [ ] impuesto_repo.go (1)
-  - [ ] profesion_repo.go (1)
-  - [ ] publicidad_repo.go (1)
-  - [ ] aasesoria_repo.go (1)
-  - [ ] experiencia_repo.go (1)
-  - [ ] perfil_repo.go (1)
-  - [ ] course_repo.go (1) *(chamilo — verificar si aplica)*
-- [ ] Config `.env.example`: variables DB apuntando a PG
+- [x] Driver + DSN en `repository.go`: fin → `pgx` (DSN keyword=value, TimeZone=UTC); **chamilo permanece en `mysql`** (ambos drivers importados)
+- [x] `go.mod`: añadido `jackc/pgx/v5 v5.10.0` (+ testcontainers postgres); `go-sql-driver/mysql` retenido para chamilo
+- [x] Rewrites `ON DUPLICATE KEY UPDATE ... VALUES(col)` → `ON CONFLICT (...) DO UPDATE SET col = EXCLUDED.col`:
+  - [x] `musuario_repo.go` — musuarios(idusuario,iduperfiles)
+  - [x] `ursociales_repo.go` — ursociales(idrsocial,idusuario)
+  - [x] `menu_repo.go` — uperfiles(idperfil,idmenu)
+  - [x] `agenda_repo.go` — agendas(idusuario,fecha)
+- [x] Rewrites `LastInsertId()` → `RETURNING id`: **22/22 call sites** en 21 archivos
+- [x] Placeholders `?` → `$n`: **123 queries** en 27 archivos (incluye filtros dinámicos con numeración variable en `publicidad_repo` y `usuario_repo`)
+- [x] `.env.example`: DB_FIN apuntando a PG (host/port/user por defecto)
+- [x] Suite integración adaptada y **VERDE** (ver Fase 3) · build+vet limpios
 
 ## Fase 3 — Tests
 
@@ -99,5 +79,6 @@
 | 2026-08-25 | 0 | Snapshots, rama, plan, Postgres local y pgloader listos |
 | 2026-08-25 | 1 | Baseline `000001` generado y validado (58 tablas / 65 FKs / 0 errores). pgloader descartado por auth MySQL8; conversor propio. Tablas `_old` excluidas y 6 FKs re-apuntadas a tablas vivas (0 huérfanos verificado) |
 | 2026-08-25 | — | Limpieza MySQL: drop `_old`(x4) + FKs(x6) con backup; smoke API OK. Origen y baseline quedan alineados en 58 tablas |
+| 2026-08-25 | 2 | pgx v5.10 integrado (fin=pgx, chamilo=mysql); 4 ON CONFLICT; 22 RETURNING id; 123 placeholders ?→\$n; suite integración **VERDE** contra Postgres |
 
 > **Criterio de cierre de rama:** Fases 0–5 completas, suite de integración verde y smoke tests OK en entorno con datos reales migrados → merge a `master`.

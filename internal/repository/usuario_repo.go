@@ -29,7 +29,7 @@ func (r *UsuarioRepository) FindByEmail(ctx context.Context, email string) (*mod
 		        COALESCE(ciudad,'') AS ciudad, COALESCE(direccion,'') AS direccion,
 		        clave, fregistro, lconexion, estatus, COALESCE(foto,'') AS foto,
 		        COALESCE(soy,'') AS soy, idciudad, idprofesion
-		 FROM usuarios WHERE correo = ?`, email)
+		 FROM usuarios WHERE correo = $1`, email)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("usuario %s: %w", email, ErrNotFound)
@@ -47,7 +47,7 @@ func (r *UsuarioRepository) FindByID(ctx context.Context, id int) (*model.Usuari
 		        COALESCE(ciudad,'') AS ciudad, COALESCE(direccion,'') AS direccion,
 		        clave, fregistro, lconexion, estatus, COALESCE(foto,'') AS foto,
 		        COALESCE(soy,'') AS soy, idciudad, idprofesion
-		 FROM usuarios WHERE id = ?`, id)
+		 FROM usuarios WHERE id = $1`, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("usuario %d: %w", id, ErrNotFound)
@@ -58,20 +58,21 @@ func (r *UsuarioRepository) FindByID(ctx context.Context, id int) (*model.Usuari
 }
 
 func (r *UsuarioRepository) Create(ctx context.Context, u *model.Usuario) (int64, error) {
-	result, err := r.db.ExecContext(ctx, `
+	var id int64
+	err := r.db.GetContext(ctx, &id, `
 		INSERT INTO usuarios (dni, nombres, apellidos, correo, tmovil, clave, ciudad, direccion, idciudad, idprofesion, estatus, fregistro)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW()) RETURNING id`,
 		u.DNI, u.Nombres, u.Apellidos, u.Correo, u.TMovil, u.Clave, u.Ciudad, u.Direccion, u.IDCiudad, u.IDProfesion, u.Estatus)
 	if err != nil {
 		return 0, fmt.Errorf("crear usuario: %w", err)
 	}
-	return result.LastInsertId()
+	return id, nil
 }
 
 func (r *UsuarioRepository) Update(ctx context.Context, u *model.Usuario) error {
 	_, err := r.db.ExecContext(ctx, `
-		UPDATE usuarios SET dni=?, nombres=?, apellidos=?, correo=?, tmovil=?, tfijo=?, ciudad=?, direccion=?, foto=?, soy=?, idciudad=?, idprofesion=?
-		WHERE id=?`,
+		UPDATE usuarios SET dni=$1, nombres=$2, apellidos=$3, correo=$4, tmovil=$5, tfijo=$6, ciudad=$7, direccion=$8, foto=$9, soy=$10, idciudad=$11, idprofesion=$12
+		WHERE id=$13`,
 		u.DNI, u.Nombres, u.Apellidos, u.Correo, u.TMovil, u.TFijo, u.Ciudad, u.Direccion, u.Foto, u.Soy, u.IDCiudad, u.IDProfesion, u.ID)
 	if err != nil {
 		return fmt.Errorf("actualizar usuario: %w", err)
@@ -80,7 +81,7 @@ func (r *UsuarioRepository) Update(ctx context.Context, u *model.Usuario) error 
 }
 
 func (r *UsuarioRepository) UpdatePassword(ctx context.Context, id int, hash string) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE usuarios SET clave = ? WHERE id = ?", hash, id)
+	_, err := r.db.ExecContext(ctx, "UPDATE usuarios SET clave = $1 WHERE id = $2", hash, id)
 	if err != nil {
 		return fmt.Errorf("actualizar clave de usuario: %w", err)
 	}
@@ -126,7 +127,7 @@ func (r *UsuarioRepository) SearchFiltered(ctx context.Context, searchPhrase str
 			if !allowedUserSearchFields[f] {
 				continue
 			}
-			conditions = append(conditions, fmt.Sprintf("%s LIKE ?", f))
+			conditions = append(conditions, fmt.Sprintf("%s LIKE $%d", f, len(args)+1))
 			args = append(args, "%"+searchPhrase+"%")
 		}
 		if len(conditions) > 0 {
@@ -141,7 +142,7 @@ func (r *UsuarioRepository) SearchFiltered(ctx context.Context, searchPhrase str
 	}
 
 	offset := (page - 1) * numRows
-	dataSQL := baseSelect + whereClause + " ORDER BY id ASC LIMIT ? OFFSET ?"
+	dataSQL := baseSelect + whereClause + fmt.Sprintf(" ORDER BY id ASC LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
 	dataArgs := append(args, numRows, offset)
 
 	var users []model.Usuario
@@ -161,13 +162,13 @@ func (r *UsuarioRepository) AssignProfiles(ctx context.Context, userID int, prof
 	}
 	defer tx.Rollback()
 
-	_, err = tx.ExecContext(ctx, "DELETE FROM dtusuarios WHERE idusuario = ?", userID)
+	_, err = tx.ExecContext(ctx, "DELETE FROM dtusuarios WHERE idusuario = $1", userID)
 	if err != nil {
 		return fmt.Errorf("eliminar perfiles: %w", err)
 	}
 
 	for _, pid := range profileIDs {
-		_, err = tx.ExecContext(ctx, "INSERT INTO dtusuarios (idusuario, idperfil, estatus) VALUES (?, ?, 1)", userID, pid)
+		_, err = tx.ExecContext(ctx, "INSERT INTO dtusuarios (idusuario, idperfil, estatus) VALUES ($1, $2, 1)", userID, pid)
 		if err != nil {
 			return fmt.Errorf("insertar perfil %d: %w", pid, err)
 		}
@@ -186,13 +187,13 @@ func (r *UsuarioRepository) AssignAreas(ctx context.Context, userID int, areaIDs
 	}
 	defer tx.Rollback()
 
-	_, err = tx.ExecContext(ctx, "DELETE FROM asesoria_usuario WHERE idusuario = ?", userID)
+	_, err = tx.ExecContext(ctx, "DELETE FROM asesoria_usuario WHERE idusuario = $1", userID)
 	if err != nil {
 		return fmt.Errorf("eliminar areas: %w", err)
 	}
 
 	for _, aid := range areaIDs {
-		_, err = tx.ExecContext(ctx, "INSERT INTO asesoria_usuario (idaasesoria, idusuario) VALUES (?, ?)", aid, userID)
+		_, err = tx.ExecContext(ctx, "INSERT INTO asesoria_usuario (idaasesoria, idusuario) VALUES ($1, $2)", aid, userID)
 		if err != nil {
 			return fmt.Errorf("insertar area %d: %w", aid, err)
 		}
@@ -214,7 +215,7 @@ func (r *UsuarioRepository) FindByArea(ctx context.Context, areaID int) ([]model
 		        COALESCE(u.soy,'') AS soy, u.idciudad, u.idprofesion
 		 FROM usuarios u
 		 INNER JOIN asesoria_usuario au ON au.idusuario = u.id
-		 WHERE au.idaasesoria = ? AND u.estatus = 1`, areaID)
+		 WHERE au.idaasesoria = $1 AND u.estatus = 1`, areaID)
 	if err != nil {
 		return nil, fmt.Errorf("buscar usuarios por area: %w", err)
 	}

@@ -17,13 +17,14 @@ func NewImpuestoRepository(db *sqlx.DB) *ImpuestoRepository {
 }
 
 func (r *ImpuestoRepository) Create(ctx context.Context, i *model.Impuesto) (int64, error) {
-	result, err := r.db.ExecContext(ctx,
-		"INSERT INTO impuestos (descripcion, tasa, estatus) VALUES (?, ?, ?)",
+	var id int64
+	err := r.db.GetContext(ctx, &id,
+		"INSERT INTO impuestos (descripcion, tasa, estatus) VALUES ($1, $2, $3) RETURNING id",
 		i.Descripcion, i.Tasa, i.Estatus)
 	if err != nil {
 		return 0, fmt.Errorf("crear impuesto: %w", err)
 	}
-	return result.LastInsertId()
+	return id, nil
 }
 
 func (r *ImpuestoRepository) FindAll(ctx context.Context) ([]model.Impuesto, error) {

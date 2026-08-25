@@ -31,7 +31,7 @@ func (r *PaisRepository) FindActive(ctx context.Context) ([]model.Pais, error) {
 
 func (r *PaisRepository) FindByID(ctx context.Context, id int) (*model.Pais, error) {
 	var p model.Pais
-	err := r.db.GetContext(ctx, &p, "SELECT id, pais, codigo, siglas, cphone, continente, region, nombrelocal, estatus FROM paises WHERE id = ?", id)
+	err := r.db.GetContext(ctx, &p, "SELECT id, pais, codigo, siglas, cphone, continente, region, nombrelocal, estatus FROM paises WHERE id = $1", id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("pais %d: %w", id, ErrNotFound)

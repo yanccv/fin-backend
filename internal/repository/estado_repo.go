@@ -18,7 +18,7 @@ func NewEstadoRepository(db *sqlx.DB) *EstadoRepository {
 
 func (r *EstadoRepository) ListByCountry(ctx context.Context, countryID int) ([]model.Estado, error) {
 	var items []model.Estado
-	err := r.db.SelectContext(ctx, &items, "SELECT id, estado, idpais FROM estados WHERE idpais = ? AND estatus = 1 ORDER BY estado", countryID)
+	err := r.db.SelectContext(ctx, &items, "SELECT id, estado, idpais FROM estados WHERE idpais = $1 AND estatus = 1 ORDER BY estado", countryID)
 	if err != nil {
 		return nil, fmt.Errorf("listar estados por pais: %w", err)
 	}
@@ -35,7 +35,7 @@ func NewPermisoRepository(db *sqlx.DB) *PermisoRepository {
 
 func (r *PermisoRepository) ListByProfile(ctx context.Context, profileID int) ([]model.Permiso, error) {
 	var items []model.Permiso
-	err := r.db.SelectContext(ctx, &items, "SELECT id, permiso, idperfil FROM permisos WHERE idperfil = ? ORDER BY permiso", profileID)
+	err := r.db.SelectContext(ctx, &items, "SELECT id, permiso, idperfil FROM permisos WHERE idperfil = $1 ORDER BY permiso", profileID)
 	if err != nil {
 		return nil, fmt.Errorf("listar permisos por perfil: %w", err)
 	}
@@ -59,12 +59,12 @@ func (r *PermisoRepository) Upsert(ctx context.Context, profileID int, permisos 
 	}
 	defer tx.Rollback()
 
-	_, err = tx.ExecContext(ctx, "DELETE FROM permisos WHERE idperfil = ?", profileID)
+	_, err = tx.ExecContext(ctx, "DELETE FROM permisos WHERE idperfil = $1", profileID)
 	if err != nil {
 		return fmt.Errorf("eliminar permisos existentes: %w", err)
 	}
 	for _, p := range permisos {
-		_, err = tx.ExecContext(ctx, "INSERT INTO permisos (permiso, idperfil) VALUES (?, ?)", p, profileID)
+		_, err = tx.ExecContext(ctx, "INSERT INTO permisos (permiso, idperfil) VALUES ($1, $2)", p, profileID)
 		if err != nil {
 			return fmt.Errorf("insertar permiso: %w", err)
 		}

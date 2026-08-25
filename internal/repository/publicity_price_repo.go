@@ -67,7 +67,7 @@ func (r *PublicityPriceRepository) FindFormattedByID(ctx context.Context, id int
 			t.maxheight
 		FROM ppublicidad p
 		JOIN tpublicidad t ON t.id = p.idtpublicidad
-		WHERE p.id = ?`, id)
+		WHERE p.id = $1`, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("precio de publicidad %d: %w", id, ErrNotFound)
@@ -90,7 +90,7 @@ func (r *PublicityPriceRepository) FindAll(ctx context.Context) ([]model.Ppublic
 
 func (r *PublicityPriceRepository) FindByID(ctx context.Context, id int) (*model.Ppublicidad, error) {
 	var item model.Ppublicidad
-	err := r.db.GetContext(ctx, &item, "SELECT * FROM ppublicidad WHERE id = ?", id)
+	err := r.db.GetContext(ctx, &item, "SELECT * FROM ppublicidad WHERE id = $1", id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("precio de publicidad %d: %w", id, ErrNotFound)
@@ -101,18 +101,19 @@ func (r *PublicityPriceRepository) FindByID(ctx context.Context, id int) (*model
 }
 
 func (r *PublicityPriceRepository) Create(ctx context.Context, p *model.Ppublicidad) (int64, error) {
-	result, err := r.db.ExecContext(ctx,
-		"INSERT INTO ppublicidad (dias, monto, estatus, idusuario, idpseccion, idtpublicidad) VALUES (?, ?, ?, ?, ?, ?)",
+	var id int64
+	err := r.db.GetContext(ctx, &id,
+		"INSERT INTO ppublicidad (dias, monto, estatus, idusuario, idpseccion, idtpublicidad) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
 		p.Dias, p.Monto, p.Estatus, p.IDUsuario, p.IDPseccion, p.IDTpublicidad)
 	if err != nil {
 		return 0, fmt.Errorf("crear precio de publicidad: %w", err)
 	}
-	return result.LastInsertId()
+	return id, nil
 }
 
 func (r *PublicityPriceRepository) Update(ctx context.Context, p *model.Ppublicidad) error {
 	_, err := r.db.ExecContext(ctx,
-		"UPDATE ppublicidad SET dias=?, monto=?, estatus=?, idusuario=?, idpseccion=?, idtpublicidad=? WHERE id=?",
+		"UPDATE ppublicidad SET dias=$1, monto=$2, estatus=$3, idusuario=$4, idpseccion=$5, idtpublicidad=$6 WHERE id=$7",
 		p.Dias, p.Monto, p.Estatus, p.IDUsuario, p.IDPseccion, p.IDTpublicidad, p.ID)
 	if err != nil {
 		return fmt.Errorf("actualizar precio de publicidad: %w", err)
@@ -121,7 +122,7 @@ func (r *PublicityPriceRepository) Update(ctx context.Context, p *model.Ppublici
 }
 
 func (r *PublicityPriceRepository) Delete(ctx context.Context, id int) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE ppublicidad SET estatus = 0 WHERE id = ?", id)
+	_, err := r.db.ExecContext(ctx, "UPDATE ppublicidad SET estatus = 0 WHERE id = $1", id)
 	if err != nil {
 		return fmt.Errorf("eliminar precio de publicidad: %w", err)
 	}

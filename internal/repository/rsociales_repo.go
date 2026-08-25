@@ -31,7 +31,7 @@ func (r *RsocialesRepository) FindAll(ctx context.Context) ([]model.Rsociale, er
 
 func (r *RsocialesRepository) FindByID(ctx context.Context, id int) (*model.Rsociale, error) {
 	var item model.Rsociale
-	err := r.db.GetContext(ctx, &item, "SELECT * FROM rsociales WHERE id = ?", id)
+	err := r.db.GetContext(ctx, &item, "SELECT * FROM rsociales WHERE id = $1", id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("red social %d: %w", id, ErrNotFound)
@@ -42,16 +42,17 @@ func (r *RsocialesRepository) FindByID(ctx context.Context, id int) (*model.Rsoc
 }
 
 func (r *RsocialesRepository) Create(ctx context.Context, rs *model.Rsociale) (int64, error) {
-	result, err := r.db.ExecContext(ctx, "INSERT INTO rsociales (nombre, estatus, icon) VALUES (?, ?, ?)",
+	var id int64
+	err := r.db.GetContext(ctx, &id, "INSERT INTO rsociales (nombre, estatus, icon) VALUES ($1, $2, $3) RETURNING id",
 		rs.Nombre, rs.Estatus, rs.Icon)
 	if err != nil {
 		return 0, fmt.Errorf("crear red social: %w", err)
 	}
-	return result.LastInsertId()
+	return id, nil
 }
 
 func (r *RsocialesRepository) Update(ctx context.Context, rs *model.Rsociale) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE rsociales SET nombre=?, estatus=?, icon=? WHERE id=?",
+	_, err := r.db.ExecContext(ctx, "UPDATE rsociales SET nombre=$1, estatus=$2, icon=$3 WHERE id=$4",
 		rs.Nombre, rs.Estatus, rs.Icon, rs.ID)
 	if err != nil {
 		return fmt.Errorf("actualizar red social: %w", err)
@@ -60,7 +61,7 @@ func (r *RsocialesRepository) Update(ctx context.Context, rs *model.Rsociale) er
 }
 
 func (r *RsocialesRepository) Delete(ctx context.Context, id int) error {
-	_, err := r.db.ExecContext(ctx, "DELETE FROM rsociales WHERE id = ?", id)
+	_, err := r.db.ExecContext(ctx, "DELETE FROM rsociales WHERE id = $1", id)
 	if err != nil {
 		return fmt.Errorf("eliminar red social: %w", err)
 	}

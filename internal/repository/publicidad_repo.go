@@ -63,7 +63,7 @@ func (r *PublicidadRepository) FindActive(ctx context.Context) ([]model.Publicid
 func (r *PublicidadRepository) FindByUser(ctx context.Context, userID int, onlyMine bool) ([]model.Publicidad, error) {
 	var ads []model.Publicidad
 	if onlyMine {
-		err := r.db.SelectContext(ctx, &ads, "SELECT"+publicidadColumns+"FROM publicidad WHERE idusuario = ? ORDER BY fregistro DESC", userID)
+		err := r.db.SelectContext(ctx, &ads, "SELECT"+publicidadColumns+"FROM publicidad WHERE idusuario = $1 ORDER BY fregistro DESC", userID)
 		if err != nil {
 			return nil, fmt.Errorf("listar publicidad por usuario: %w", err)
 		}
@@ -76,7 +76,7 @@ func (r *PublicidadRepository) FindByUser(ctx context.Context, userID int, onlyM
 
 func (r *PublicidadRepository) FindByID(ctx context.Context, id int) (*model.Publicidad, error) {
 	var ad model.Publicidad
-	err := r.db.GetContext(ctx, &ad, "SELECT"+publicidadColumns+"FROM publicidad WHERE id = ?", id)
+	err := r.db.GetContext(ctx, &ad, "SELECT"+publicidadColumns+"FROM publicidad WHERE id = $1", id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("publicidad %d: %w", id, ErrNotFound)
@@ -87,20 +87,21 @@ func (r *PublicidadRepository) FindByID(ctx context.Context, id int) (*model.Pub
 }
 
 func (r *PublicidadRepository) Create(ctx context.Context, ad *model.Publicidad) (int64, error) {
-	result, err := r.db.ExecContext(ctx, `
+	var id int64
+	err := r.db.GetContext(ctx, &id, `
 		INSERT INTO publicidad (titulo, subtitulo, info, link, contacto, dias, estatus, idsubcategoria, idppublicidad, idusuario, fregistro)
-		VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?,0), ?, ?, NOW())`,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8,0), $9, $10, NOW()) RETURNING id`,
 		ad.Titulo, ad.Subtitulo, ad.Info, ad.Link, ad.Contacto, ad.Dias, ad.Estatus, ad.IDSubcategoria, ad.IDPpublicidad, ad.IDUsuario)
 	if err != nil {
 		return 0, fmt.Errorf("crear publicidad: %w", err)
 	}
-	return result.LastInsertId()
+	return id, nil
 }
 
 func (r *PublicidadRepository) Update(ctx context.Context, ad *model.Publicidad) error {
 	_, err := r.db.ExecContext(ctx, `
-		UPDATE publicidad SET titulo=?, subtitulo=?, info=?, link=?, contacto=?, dias=?, estatus=?, idsubcategoria=NULLIF(?,0), idppublicidad=?
-		WHERE id=?`,
+		UPDATE publicidad SET titulo=$1, subtitulo=$2, info=$3, link=$4, contacto=$5, dias=$6, estatus=$7, idsubcategoria=NULLIF($8,0), idppublicidad=$9
+		WHERE id=$10`,
 		ad.Titulo, ad.Subtitulo, ad.Info, ad.Link, ad.Contacto, ad.Dias, ad.Estatus, ad.IDSubcategoria, ad.IDPpublicidad, ad.ID)
 	if err != nil {
 		return fmt.Errorf("actualizar publicidad: %w", err)
@@ -109,7 +110,7 @@ func (r *PublicidadRepository) Update(ctx context.Context, ad *model.Publicidad)
 }
 
 func (r *PublicidadRepository) UpdateImage(ctx context.Context, id int, imagen string) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE publicidad SET imagen = ? WHERE id = ?", imagen, id)
+	_, err := r.db.ExecContext(ctx, "UPDATE publicidad SET imagen = $1 WHERE id = $2", imagen, id)
 	if err != nil {
 		return fmt.Errorf("actualizar imagen de publicidad: %w", err)
 	}
@@ -117,7 +118,7 @@ func (r *PublicidadRepository) UpdateImage(ctx context.Context, id int, imagen s
 }
 
 func (r *PublicidadRepository) Delete(ctx context.Context, id int) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE publicidad SET estatus = 0 WHERE id = ?", id)
+	_, err := r.db.ExecContext(ctx, "UPDATE publicidad SET estatus = 0 WHERE id = $1", id)
 	if err != nil {
 		return fmt.Errorf("eliminar publicidad: %w", err)
 	}
@@ -144,7 +145,7 @@ func (r *PublicidadRepository) GetUploadConstraints(ctx context.Context, adID in
 		FROM publicidad a
 		JOIN ppublicidad p ON p.id = a.idppublicidad
 		JOIN tpublicidad t ON t.id = p.idtpublicidad
-		WHERE a.id = ?`, adID)
+		WHERE a.id = $1`, adID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("restricciones de publicidad %d: %w", adID, ErrNotFound)
@@ -170,13 +171,13 @@ func (r *PublicidadRepository) Search(ctx context.Context, page, numRows int, se
 
 	if strings.TrimSpace(searchPhrase) != "" {
 		like := fmt.Sprintf("%%%s%%", searchPhrase)
-		filter := " AND (titulo LIKE ? OR subtitulo LIKE ? OR info LIKE ?)"
+		filter := " AND (titulo LIKE $1 OR subtitulo LIKE $2 OR info LIKE $3)"
 		countQuery += filter
 		dataQuery += filter
 		args = append(args, like, like, like)
 	}
 
-	dataQuery += " ORDER BY fregistro DESC LIMIT ? OFFSET ?"
+	dataQuery += fmt.Sprintf(" ORDER BY fregistro DESC LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
 	argsData := append(args, numRows, offset)
 
 	var total int

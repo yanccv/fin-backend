@@ -20,7 +20,7 @@ func NewSuscripcionRepository(db *sqlx.DB) *SuscripcionRepository {
 
 func (r *SuscripcionRepository) FindByEmail(ctx context.Context, email string) (*model.Suscrito, error) {
 	var s model.Suscrito
-	err := r.db.GetContext(ctx, &s, "SELECT correo, inserted, estatus FROM suscritos WHERE correo = ?", email)
+	err := r.db.GetContext(ctx, &s, "SELECT correo, inserted, estatus FROM suscritos WHERE correo = $1", email)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("suscrito %s: %w", email, ErrNotFound)
@@ -32,7 +32,7 @@ func (r *SuscripcionRepository) FindByEmail(ctx context.Context, email string) (
 
 func (r *SuscripcionRepository) Create(ctx context.Context, s *model.Suscrito) error {
 	_, err := r.db.ExecContext(ctx,
-		"INSERT INTO suscritos (correo, estatus) VALUES (?, 1)",
+		"INSERT INTO suscritos (correo, estatus) VALUES ($1, 1)",
 		s.Correo)
 	if err != nil {
 		return fmt.Errorf("crear suscripcion: %w", err)

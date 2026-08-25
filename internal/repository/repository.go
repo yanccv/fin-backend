@@ -5,7 +5,8 @@ import (
 
 	"github.com/fin-ai/api/internal/config"
 	"github.com/jmoiron/sqlx"
-	_ "github.com/go-sql-driver/mysql"
+	_ "github.com/go-sql-driver/mysql" // chamilo LMS permanece en MySQL
+	_ "github.com/jackc/pgx/v5/stdlib" // fin migrada a PostgreSQL
 )
 
 type Repositories struct {
@@ -45,10 +46,11 @@ type Repositories struct {
 }
 
 func NewRepositories(cfg *config.Config) (*Repositories, error) {
-	finDSN := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=true&loc=Local",
-		cfg.DBFin.User, cfg.DBFin.Password, cfg.DBFin.Host, cfg.DBFin.Port, cfg.DBFin.DBName)
+	// DSN keyword=value: evita URL-encoding de caracteres especiales en la password.
+	finDSN := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=disable TimeZone=UTC",
+		cfg.DBFin.Host, cfg.DBFin.Port, cfg.DBFin.User, cfg.DBFin.Password, cfg.DBFin.DBName)
 
-	finDB, err := sqlx.Connect("mysql", finDSN)
+	finDB, err := sqlx.Connect("pgx", finDSN)
 	if err != nil {
 		return nil, fmt.Errorf("fin db: %w", err)
 	}

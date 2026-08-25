@@ -71,7 +71,7 @@ func (r *PublicityTypeRepository) FindByIDWithServicio(ctx context.Context, id i
 		SELECT t.*, s.id AS `+"`servicio.id`"+`, s.servicio AS `+"`servicio.servicio`"+`
 		FROM tpublicidad t
 		JOIN servicios s ON s.id = t.idservicio
-		WHERE t.id = ?`, id)
+		WHERE t.id = $1`, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("tipo de publicidad %d: %w", id, ErrNotFound)
@@ -83,7 +83,7 @@ func (r *PublicityTypeRepository) FindByIDWithServicio(ctx context.Context, id i
 
 func (r *PublicityTypeRepository) FindByID(ctx context.Context, id int) (*model.Tpublicidad, error) {
 	var item model.Tpublicidad
-	err := r.db.GetContext(ctx, &item, "SELECT * FROM tpublicidad WHERE id = ?", id)
+	err := r.db.GetContext(ctx, &item, "SELECT * FROM tpublicidad WHERE id = $1", id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("tipo de publicidad %d: %w", id, ErrNotFound)
@@ -94,18 +94,19 @@ func (r *PublicityTypeRepository) FindByID(ctx context.Context, id int) (*model.
 }
 
 func (r *PublicityTypeRepository) Create(ctx context.Context, t *model.Tpublicidad) (int64, error) {
-	result, err := r.db.ExecContext(ctx,
-		"INSERT INTO tpublicidad (tpublicidad, maxfiles, maxwidth, maxweightmb, maxheight, estatus, idservicio) VALUES (?, ?, ?, ?, ?, ?, ?)",
+	var id int64
+	err := r.db.GetContext(ctx, &id,
+		"INSERT INTO tpublicidad (tpublicidad, maxfiles, maxwidth, maxweightmb, maxheight, estatus, idservicio) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
 		t.Tpublicidad, t.MaxFiles, t.MaxWidth, t.MaxWeightMB, t.MaxHeight, t.Estatus, t.IDServicio)
 	if err != nil {
 		return 0, fmt.Errorf("crear tipo de publicidad: %w", err)
 	}
-	return result.LastInsertId()
+	return id, nil
 }
 
 func (r *PublicityTypeRepository) Update(ctx context.Context, t *model.Tpublicidad) error {
 	_, err := r.db.ExecContext(ctx,
-		"UPDATE tpublicidad SET tpublicidad=?, maxfiles=?, maxwidth=?, maxweightmb=?, maxheight=?, estatus=?, idservicio=? WHERE id=?",
+		"UPDATE tpublicidad SET tpublicidad=$1, maxfiles=$2, maxwidth=$3, maxweightmb=$4, maxheight=$5, estatus=$6, idservicio=$7 WHERE id=$8",
 		t.Tpublicidad, t.MaxFiles, t.MaxWidth, t.MaxWeightMB, t.MaxHeight, t.Estatus, t.IDServicio, t.ID)
 	if err != nil {
 		return fmt.Errorf("actualizar tipo de publicidad: %w", err)
@@ -114,7 +115,7 @@ func (r *PublicityTypeRepository) Update(ctx context.Context, t *model.Tpublicid
 }
 
 func (r *PublicityTypeRepository) Delete(ctx context.Context, id int) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE tpublicidad SET estatus = 0 WHERE id = ?", id)
+	_, err := r.db.ExecContext(ctx, "UPDATE tpublicidad SET estatus = 0 WHERE id = $1", id)
 	if err != nil {
 		return fmt.Errorf("eliminar tipo de publicidad: %w", err)
 	}

@@ -26,7 +26,7 @@ func (r *UrsocialesRepository) FindByUser(ctx context.Context, userID int) ([]Rs
 	err := r.db.SelectContext(ctx, &items,
 		`SELECT r.*, COALESCE(u.url, '') as url
 		 FROM rsociales r
-		 LEFT JOIN ursociales u ON u.idrsocial = r.id AND u.idusuario = ? AND u.estatus = 1
+		 LEFT JOIN ursociales u ON u.idrsocial = r.id AND u.idusuario = $1 AND u.estatus = 1
 		 WHERE r.estatus = 1
 		 ORDER BY r.nombre`, userID)
 	if err != nil {
@@ -38,8 +38,8 @@ func (r *UrsocialesRepository) FindByUser(ctx context.Context, userID int) ([]Rs
 func (r *UrsocialesRepository) Upsert(ctx context.Context, userID, socialID int, url string) error {
 	_, err := r.db.ExecContext(ctx,
 		`INSERT INTO ursociales (idrsocial, idusuario, url, estatus)
-		 VALUES (?, ?, ?, 1)
-		 ON DUPLICATE KEY UPDATE url = VALUES(url), estatus = 1`,
+		 VALUES ($1, $2, $3, 1)
+		 ON CONFLICT (idrsocial, idusuario) DO UPDATE SET url = EXCLUDED.url, estatus = 1`,
 		socialID, userID, url)
 	if err != nil {
 		return fmt.Errorf("actualizar enlace red social: %w", err)
@@ -49,7 +49,7 @@ func (r *UrsocialesRepository) Upsert(ctx context.Context, userID, socialID int,
 
 func (r *UrsocialesRepository) Delete(ctx context.Context, userID, socialID int) error {
 	_, err := r.db.ExecContext(ctx,
-		"DELETE FROM ursociales WHERE idrsocial = ? AND idusuario = ?",
+		"DELETE FROM ursociales WHERE idrsocial = $1 AND idusuario = $2",
 		socialID, userID)
 	if err != nil {
 		return fmt.Errorf("eliminar enlace red social: %w", err)

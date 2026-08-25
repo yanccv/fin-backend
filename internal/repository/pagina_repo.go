@@ -40,7 +40,7 @@ func (r *PaginaRepository) FindActive(ctx context.Context) ([]model.Pagina, erro
 
 func (r *PaginaRepository) FindByID(ctx context.Context, id int) (*model.Pagina, error) {
 	var p model.Pagina
-	err := r.db.GetContext(ctx, &p, "SELECT id, pagina, estatus FROM paginas WHERE id = ?", id)
+	err := r.db.GetContext(ctx, &p, "SELECT id, pagina, estatus FROM paginas WHERE id = $1", id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("pagina %d: %w", id, ErrNotFound)
@@ -51,15 +51,16 @@ func (r *PaginaRepository) FindByID(ctx context.Context, id int) (*model.Pagina,
 }
 
 func (r *PaginaRepository) Create(ctx context.Context, p *model.Pagina) (int64, error) {
-	result, err := r.db.ExecContext(ctx, "INSERT INTO paginas (pagina, estatus) VALUES (?, ?)", p.Pagina, p.Estatus)
+	var id int64
+	err := r.db.GetContext(ctx, &id, "INSERT INTO paginas (pagina, estatus) VALUES ($1, $2) RETURNING id", p.Pagina, p.Estatus)
 	if err != nil {
 		return 0, fmt.Errorf("crear pagina: %w", err)
 	}
-	return result.LastInsertId()
+	return id, nil
 }
 
 func (r *PaginaRepository) Update(ctx context.Context, p *model.Pagina) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE paginas SET pagina = ?, estatus = ? WHERE id = ?", p.Pagina, p.Estatus, p.ID)
+	_, err := r.db.ExecContext(ctx, "UPDATE paginas SET pagina = $1, estatus = $2 WHERE id = $3", p.Pagina, p.Estatus, p.ID)
 	if err != nil {
 		return fmt.Errorf("actualizar pagina: %w", err)
 	}
@@ -67,7 +68,7 @@ func (r *PaginaRepository) Update(ctx context.Context, p *model.Pagina) error {
 }
 
 func (r *PaginaRepository) Delete(ctx context.Context, id int) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE paginas SET estatus = 0 WHERE id = ?", id)
+	_, err := r.db.ExecContext(ctx, "UPDATE paginas SET estatus = 0 WHERE id = $1", id)
 	if err != nil {
 		return fmt.Errorf("eliminar pagina: %w", err)
 	}
@@ -78,7 +79,7 @@ func (r *PaginaRepository) Delete(ctx context.Context, id int) error {
 
 func (r *PaginaRepository) Search(ctx context.Context, search string, page, numRows int) ([]model.Pagina, int, error) {
 	var total int
-	err := r.db.GetContext(ctx, &total, "SELECT COUNT(*) FROM paginas WHERE pagina LIKE ?", "%"+search+"%")
+	err := r.db.GetContext(ctx, &total, "SELECT COUNT(*) FROM paginas WHERE pagina LIKE $1", "%"+search+"%")
 	if err != nil {
 		return nil, 0, fmt.Errorf("contar paginas: %w", err)
 	}
@@ -86,7 +87,7 @@ func (r *PaginaRepository) Search(ctx context.Context, search string, page, numR
 	offset := (page - 1) * numRows
 	var items []model.Pagina
 	err = r.db.SelectContext(ctx, &items,
-		"SELECT id, pagina, estatus FROM paginas WHERE pagina LIKE ? ORDER BY pagina LIMIT ? OFFSET ?",
+		"SELECT id, pagina, estatus FROM paginas WHERE pagina LIKE $1 ORDER BY pagina LIMIT $2 OFFSET $3",
 		"%"+search+"%", numRows, offset)
 	if err != nil {
 		return nil, 0, fmt.Errorf("buscar paginas: %w", err)

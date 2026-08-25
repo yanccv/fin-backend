@@ -30,17 +30,18 @@ func (r *PublicitySeccionRepository) FindActive(ctx context.Context) ([]model.Ps
 
 
 func (r *PublicitySeccionRepository) Create(ctx context.Context, s *model.Psecciones) (int64, error) {
-	result, err := r.db.ExecContext(ctx,
-		"INSERT INTO psecciones (seccion, estatus, idpagina) VALUES (?, ?, ?)",
+	var id int64
+	err := r.db.GetContext(ctx, &id,
+		"INSERT INTO psecciones (seccion, estatus, idpagina) VALUES ($1, $2, $3) RETURNING id",
 		s.Seccion, s.Estatus, s.IDPagina)
 	if err != nil {
 		return 0, fmt.Errorf("crear seccion de publicidad: %w", err)
 	}
-	return result.LastInsertId()
+	return id, nil
 }
 
 func (r *PublicitySeccionRepository) Update(ctx context.Context, s *model.Psecciones) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE psecciones SET seccion=?, estatus=?, idpagina=? WHERE id=?",
+	_, err := r.db.ExecContext(ctx, "UPDATE psecciones SET seccion=$1, estatus=$2, idpagina=$3 WHERE id=$4",
 		s.Seccion, s.Estatus, s.IDPagina, s.ID)
 	if err != nil {
 		return fmt.Errorf("actualizar seccion de publicidad: %w", err)
@@ -49,7 +50,7 @@ func (r *PublicitySeccionRepository) Update(ctx context.Context, s *model.Psecci
 }
 
 func (r *PublicitySeccionRepository) Delete(ctx context.Context, id int) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE psecciones SET estatus = 0 WHERE id = ?", id)
+	_, err := r.db.ExecContext(ctx, "UPDATE psecciones SET estatus = 0 WHERE id = $1", id)
 	if err != nil {
 		return fmt.Errorf("eliminar seccion de publicidad: %w", err)
 	}
@@ -60,7 +61,7 @@ func (r *PublicitySeccionRepository) Delete(ctx context.Context, id int) error {
 
 func (r *PublicitySeccionRepository) FindByID(ctx context.Context, id int) (*model.Psecciones, error) {
 	var s model.Psecciones
-	err := r.db.GetContext(ctx, &s, "SELECT * FROM psecciones WHERE id = ?", id)
+	err := r.db.GetContext(ctx, &s, "SELECT * FROM psecciones WHERE id = $1", id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("seccion de publicidad %d: %w", id, ErrNotFound)

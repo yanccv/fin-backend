@@ -21,7 +21,7 @@ func NewCiudadRepository(db *sqlx.DB) *CiudadRepository {
 func (r *CiudadRepository) ListByCountry(ctx context.Context, countryID int) ([]model.Ciudad, error) {
 	var ciudades []model.Ciudad
 	err := r.db.SelectContext(ctx, &ciudades,
-		"SELECT id, ciudad, idpais FROM ciudades WHERE idpais = ? AND estatus = 1 ORDER BY ciudad",
+		"SELECT id, ciudad, idpais FROM ciudades WHERE idpais = $1 AND estatus = 1 ORDER BY ciudad",
 		countryID)
 	if err != nil {
 		return nil, fmt.Errorf("listar ciudades por pais: %w", err)
@@ -32,7 +32,7 @@ func (r *CiudadRepository) ListByCountry(ctx context.Context, countryID int) ([]
 func (r *CiudadRepository) FindByID(ctx context.Context, id int) (*model.Ciudad, error) {
 	var c model.Ciudad
 	err := r.db.GetContext(ctx, &c,
-		"SELECT id, ciudad, idpais FROM ciudades WHERE id = ?", id)
+		"SELECT id, ciudad, idpais FROM ciudades WHERE id = $1", id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("ciudad %d: %w", id, ErrNotFound)

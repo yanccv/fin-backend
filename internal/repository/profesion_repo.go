@@ -42,7 +42,7 @@ func (r *ProfesionRepository) FindAll(ctx context.Context) ([]model.Profesion, e
 
 func (r *ProfesionRepository) FindByID(ctx context.Context, id int) (*model.Profesion, error) {
 	var p model.Profesion
-	err := r.db.GetContext(ctx, &p, "SELECT id, profesion, sigla, estatus FROM profesiones WHERE id = ?", id)
+	err := r.db.GetContext(ctx, &p, "SELECT id, profesion, sigla, estatus FROM profesiones WHERE id = $1", id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("profesion %d: %w", id, ErrNotFound)
@@ -53,15 +53,16 @@ func (r *ProfesionRepository) FindByID(ctx context.Context, id int) (*model.Prof
 }
 
 func (r *ProfesionRepository) Create(ctx context.Context, p *model.Profesion) (int64, error) {
-	result, err := r.db.ExecContext(ctx, "INSERT INTO profesiones (profesion, sigla, estatus) VALUES (?, ?, ?)", p.Profesion, p.Sigla, p.Estatus)
+	var id int64
+	err := r.db.GetContext(ctx, &id, "INSERT INTO profesiones (profesion, sigla, estatus) VALUES ($1, $2, $3) RETURNING id", p.Profesion, p.Sigla, p.Estatus)
 	if err != nil {
 		return 0, fmt.Errorf("crear profesion: %w", err)
 	}
-	return result.LastInsertId()
+	return id, nil
 }
 
 func (r *ProfesionRepository) Update(ctx context.Context, p *model.Profesion) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE profesiones SET profesion = ?, sigla = ?, estatus = ? WHERE id = ?", p.Profesion, p.Sigla, p.Estatus, p.ID)
+	_, err := r.db.ExecContext(ctx, "UPDATE profesiones SET profesion = $1, sigla = $2, estatus = $3 WHERE id = $4", p.Profesion, p.Sigla, p.Estatus, p.ID)
 	if err != nil {
 		return fmt.Errorf("actualizar profesion: %w", err)
 	}
@@ -69,7 +70,7 @@ func (r *ProfesionRepository) Update(ctx context.Context, p *model.Profesion) er
 }
 
 func (r *ProfesionRepository) Delete(ctx context.Context, id int) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE profesiones SET estatus = 0 WHERE id = ?", id)
+	_, err := r.db.ExecContext(ctx, "UPDATE profesiones SET estatus = 0 WHERE id = $1", id)
 	if err != nil {
 		return fmt.Errorf("eliminar profesion: %w", err)
 	}
@@ -80,14 +81,14 @@ func (r *ProfesionRepository) Delete(ctx context.Context, id int) error {
 
 func (r *ProfesionRepository) Search(ctx context.Context, search string, page, numRows int) ([]model.Profesion, int, error) {
 	var total int
-	err := r.db.GetContext(ctx, &total, "SELECT COUNT(*) FROM profesiones WHERE profesion LIKE ?", "%"+search+"%")
+	err := r.db.GetContext(ctx, &total, "SELECT COUNT(*) FROM profesiones WHERE profesion LIKE $1", "%"+search+"%")
 	if err != nil {
 		return nil, 0, fmt.Errorf("contar profesiones: %w", err)
 	}
 	offset := (page - 1) * numRows
 	var items []model.Profesion
 	err = r.db.SelectContext(ctx, &items,
-		"SELECT id, profesion, sigla, estatus FROM profesiones WHERE profesion LIKE ? ORDER BY profesion LIMIT ? OFFSET ?",
+		"SELECT id, profesion, sigla, estatus FROM profesiones WHERE profesion LIKE $1 ORDER BY profesion LIMIT $2 OFFSET $3",
 		"%"+search+"%", numRows, offset)
 	if err != nil {
 		return nil, 0, fmt.Errorf("buscar profesiones: %w", err)

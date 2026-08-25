@@ -59,7 +59,7 @@ func (r *MenuRepository) FindByID(ctx context.Context, id int) (*model.Menu, err
 			COALESCE(ordensm, 0) AS ordensm,
 			COALESCE(estatus, 0) AS estatus,
 			COALESCE(permisos, '[]') AS permisos
-		FROM menu WHERE id = ?`, id)
+		FROM menu WHERE id = $1`, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("menu %d: %w", id, ErrNotFound)
@@ -70,13 +70,14 @@ func (r *MenuRepository) FindByID(ctx context.Context, id int) (*model.Menu, err
 }
 
 func (r *MenuRepository) Create(ctx context.Context, m *model.Menu) (int64, error) {
-	result, err := r.db.ExecContext(ctx,
-		"INSERT INTO menu (caption, icono, link, target, permisos, ordenm, ordensm, padre, estatus) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	var id int64
+	err := r.db.GetContext(ctx, &id,
+		"INSERT INTO menu (caption, icono, link, target, permisos, ordenm, ordensm, padre, estatus) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
 		m.Caption, m.Icono, m.Link, "", "[]", m.Orden, 0, m.IDPadre, m.Estatus)
 	if err != nil {
 		return 0, fmt.Errorf("crear menu: %w", err)
 	}
-	return result.LastInsertId()
+	return id, nil
 }
 
 func (r *MenuRepository) Update(ctx context.Context, m *model.Menu) error {
@@ -85,7 +86,7 @@ func (r *MenuRepository) Update(ctx context.Context, m *model.Menu) error {
 		ordensm = *m.OrdenSM
 	}
 	_, err := r.db.ExecContext(ctx,
-		"UPDATE menu SET caption=?, icono=?, link=?, ordenm=?, ordensm=?, padre=?, estatus=? WHERE id=?",
+		"UPDATE menu SET caption=$1, icono=$2, link=$3, ordenm=$4, ordensm=$5, padre=$6, estatus=$7 WHERE id=$8",
 		m.Caption, m.Icono, m.Link, m.Orden, ordensm, m.IDPadre, m.Estatus, m.ID)
 	if err != nil {
 		return fmt.Errorf("actualizar menu: %w", err)
@@ -94,7 +95,7 @@ func (r *MenuRepository) Update(ctx context.Context, m *model.Menu) error {
 }
 
 func (r *MenuRepository) Delete(ctx context.Context, id int) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE menu SET estatus = 0 WHERE id = ?", id)
+	_, err := r.db.ExecContext(ctx, "UPDATE menu SET estatus = 0 WHERE id = $1", id)
 	if err != nil {
 		return fmt.Errorf("eliminar menu: %w", err)
 	}
@@ -102,7 +103,7 @@ func (r *MenuRepository) Delete(ctx context.Context, id int) error {
 }
 
 func (r *MenuRepository) Reorder(ctx context.Context, id, newOrder int) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE menu SET ordenm = ? WHERE id = ?", newOrder, id)
+	_, err := r.db.ExecContext(ctx, "UPDATE menu SET ordenm = $1 WHERE id = $2", newOrder, id)
 	if err != nil {
 		return fmt.Errorf("reordenar menu: %w", err)
 	}
@@ -110,7 +111,7 @@ func (r *MenuRepository) Reorder(ctx context.Context, id, newOrder int) error {
 }
 
 func (r *MenuRepository) ReorderSub(ctx context.Context, id, newOrder int) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE menu SET ordensm = ? WHERE id = ?", newOrder, id)
+	_, err := r.db.ExecContext(ctx, "UPDATE menu SET ordensm = $1 WHERE id = $2", newOrder, id)
 	if err != nil {
 		return fmt.Errorf("reordenar submenu: %w", err)
 	}
@@ -137,7 +138,7 @@ func (r *MenuRepository) FindByUser(ctx context.Context, userID int) ([]*model.M
 			ANY_VALUE(mp.permisos) AS permisos
 		FROM menu m
 		INNER JOIN uperfiles up ON up.idmenu = m.id AND up.estatus = 1
-		INNER JOIN musuarios mp ON mp.iduperfiles = up.id AND mp.idusuario = ? AND mp.estatus = 1
+		INNER JOIN musuarios mp ON mp.iduperfiles = up.id AND mp.idusuario = $1 AND mp.estatus = 1
 		WHERE m.estatus = 1
 		GROUP BY m.id
 		ORDER BY m.ordenm, COALESCE(m.ordensm, 0) ASC`, userID)
@@ -185,7 +186,7 @@ func (r *MenuRepository) FindPermissionsByUser(ctx context.Context, userID int) 
 		SELECT up.idmenu, COALESCE(up.permisos, '[]') AS permisos
 		FROM uperfiles up
 		INNER JOIN dtusuarios d ON d.idperfil = up.idperfil AND d.estatus = 1
-		WHERE d.idusuario = ? AND up.estatus = 1`, userID)
+		WHERE d.idusuario = $1 AND up.estatus = 1`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("resolver permisos base por usuario: %w", err)
 	}
@@ -198,7 +199,7 @@ func (r *MenuRepository) FindPermissionsByUser(ctx context.Context, userID int) 
 		SELECT up.idmenu, COALESCE(mp.permisos, '[]') AS permisos
 		FROM musuarios mp
 		INNER JOIN uperfiles up ON up.id = mp.iduperfiles AND up.estatus = 1
-		WHERE mp.idusuario = ? AND mp.estatus = 1`, userID)
+		WHERE mp.idusuario = $1 AND mp.estatus = 1`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("resolver overrides por usuario: %w", err)
 	}
@@ -254,7 +255,7 @@ func (r *MenuRepository) AssignToProfile(ctx context.Context, profileID int, men
 	}
 	defer tx.Rollback()
 
-	_, err = tx.ExecContext(ctx, "UPDATE uperfiles SET estatus = 0 WHERE idperfil = ?", profileID)
+	_, err = tx.ExecContext(ctx, "UPDATE uperfiles SET estatus = 0 WHERE idperfil = $1", profileID)
 	if err != nil {
 		return fmt.Errorf("desactivar perfiles: %w", err)
 	}
@@ -266,8 +267,8 @@ func (r *MenuRepository) AssignToProfile(ctx context.Context, profileID int, men
 		}
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO uperfiles (idperfil, idmenu, permisos, estatus)
-			 VALUES (?, ?, ?, 1)
-			 ON DUPLICATE KEY UPDATE permisos = VALUES(permisos), estatus = 1`,
+			 VALUES ($1, $2, $3, 1)
+			 ON CONFLICT (idperfil, idmenu) DO UPDATE SET permisos = EXCLUDED.permisos, estatus = 1`,
 			profileID, item.IDMenu, permisos)
 		if err != nil {
 			return fmt.Errorf("asignar permiso de menu: %w", err)

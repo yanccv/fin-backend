@@ -38,7 +38,7 @@ func (r *CategoriaRepository) FindAll(ctx context.Context) ([]model.Categoria, e
 
 func (r *CategoriaRepository) FindByID(ctx context.Context, id int) (*model.Categoria, error) {
 	var c model.Categoria
-	err := r.db.GetContext(ctx, &c, "SELECT * FROM categorias WHERE id = ?", id)
+	err := r.db.GetContext(ctx, &c, "SELECT * FROM categorias WHERE id = $1", id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("categoria %d: %w", id, ErrNotFound)
@@ -50,7 +50,7 @@ func (r *CategoriaRepository) FindByID(ctx context.Context, id int) (*model.Cate
 
 func (r *CategoriaRepository) FindByNombre(ctx context.Context, nombre string) (*model.Categoria, error) {
 	var c model.Categoria
-	err := r.db.GetContext(ctx, &c, "SELECT * FROM categorias WHERE categoria = ?", nombre)
+	err := r.db.GetContext(ctx, &c, "SELECT * FROM categorias WHERE categoria = $1", nombre)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("categoria %s: %w", nombre, ErrNotFound)
@@ -61,15 +61,16 @@ func (r *CategoriaRepository) FindByNombre(ctx context.Context, nombre string) (
 }
 
 func (r *CategoriaRepository) Create(ctx context.Context, c *model.Categoria) (int64, error) {
-	result, err := r.db.ExecContext(ctx, "INSERT INTO categorias (categoria, estatus) VALUES (?, ?)", c.Nombre, c.Estatus)
+	var id int64
+	err := r.db.GetContext(ctx, &id, "INSERT INTO categorias (categoria, estatus) VALUES ($1, $2) RETURNING id", c.Nombre, c.Estatus)
 	if err != nil {
 		return 0, fmt.Errorf("crear categoria: %w", err)
 	}
-	return result.LastInsertId()
+	return id, nil
 }
 
 func (r *CategoriaRepository) Update(ctx context.Context, c *model.Categoria) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE categorias SET categoria = ?, estatus = ? WHERE id = ?", c.Nombre, c.Estatus, c.ID)
+	_, err := r.db.ExecContext(ctx, "UPDATE categorias SET categoria = $1, estatus = $2 WHERE id = $3", c.Nombre, c.Estatus, c.ID)
 	if err != nil {
 		return fmt.Errorf("actualizar categoria: %w", err)
 	}
@@ -81,7 +82,7 @@ func (r *CategoriaRepository) Update(ctx context.Context, c *model.Categoria) er
 
 
 func (r *CategoriaRepository) Delete(ctx context.Context, id int) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE categorias SET estatus = 0 WHERE id = ?", id)
+	_, err := r.db.ExecContext(ctx, "UPDATE categorias SET estatus = 0 WHERE id = $1", id)
 	if err != nil {
 		return fmt.Errorf("eliminar categoria: %w", err)
 	}

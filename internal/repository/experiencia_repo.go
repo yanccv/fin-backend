@@ -35,7 +35,7 @@ func (r *ExperienciaRepository) FindByUser(ctx context.Context, userID int) ([]m
 			COALESCE(orden, 0) AS orden,
 			COALESCE(estatus, 0) AS estatus
 		FROM uexperiencia
-		WHERE idusuario = ? AND estatus = 1
+		WHERE idusuario = $1 AND estatus = 1
 		ORDER BY orden ASC, iniperiodo DESC`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("listar experiencias por usuario: %w", err)
@@ -44,18 +44,19 @@ func (r *ExperienciaRepository) FindByUser(ctx context.Context, userID int) ([]m
 }
 
 func (r *ExperienciaRepository) Create(ctx context.Context, e *model.Experiencia) (int64, error) {
-	result, err := r.db.ExecContext(ctx,
+	var id int64
+	err := r.db.GetContext(ctx, &id,
 		`INSERT INTO uexperiencia (idusuario, imagen, iniperiodo, finperiodo, empresa, ubicacion, experiencia, orden, estatus)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
 		e.IDUsuario, e.Imagen, e.IniPeriodo, e.FinPeriodo, e.Empresa, e.Ubicacion, e.Experiencia, e.Orden, e.Estatus)
 	if err != nil {
 		return 0, fmt.Errorf("crear experiencia: %w", err)
 	}
-	return result.LastInsertId()
+	return id, nil
 }
 
 func (r *ExperienciaRepository) Delete(ctx context.Context, id int) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE uexperiencia SET estatus = 0 WHERE id = ?", id)
+	_, err := r.db.ExecContext(ctx, "UPDATE uexperiencia SET estatus = 0 WHERE id = $1", id)
 	if err != nil {
 		return fmt.Errorf("eliminar experiencia: %w", err)
 	}
@@ -63,7 +64,7 @@ func (r *ExperienciaRepository) Delete(ctx context.Context, id int) error {
 }
 
 func (r *ExperienciaRepository) DeleteByUser(ctx context.Context, userID int) error {
-	_, err := r.db.ExecContext(ctx, "DELETE FROM uexperiencia WHERE idusuario = ?", userID)
+	_, err := r.db.ExecContext(ctx, "DELETE FROM uexperiencia WHERE idusuario = $1", userID)
 	if err != nil {
 		return fmt.Errorf("eliminar experiencias por usuario: %w", err)
 	}
