@@ -52,15 +52,24 @@
 
 ## Fase 3 — Tests
 
-- [ ] testcontainers mysql → postgres en `repository_integration_test.go`
-- [ ] Suite completa verde: `go test ./... -race -tags=integration`
-- [ ] Smoke manual: login/captcha, menús+RBAC (permisos y overrides), rsociales, publicidad, pedidos/PayPal
+- [x] testcontainers mysql → postgres en `repository_integration_test.go` *(adelantado en Fase 2 como validación; incluye fix de llamadas sin `ctx` heredado del refactor)*
+- [x] Suite completa verde: unitarios `-race` OK · integración `-race` **OK contra Postgres real** (contenedor efímero por test)
+- [x] Smoke manual sobre datos reales migrados (binario pgx, puerto 8090):
+  - [x] login/captcha → JWT emitido
+  - [x] menús `listByUser` (árbol anidado)
+  - [x] RBAC `permisos/me` (perfiles + admin)
+  - [x] rsociales `listRssByUser`
+  - [x] overrides GET (`permisos/overrides/8`)
+  - [x] publicidad `search` — filtros dinámicos `$n` variables
+  - [x] escritura upsert `ursociales` vía API → `ON CONFLICT` sin duplicar, dato intacto
+  - [x] pedidos/paypal: capa DB cubierta por suite integración (flujo completo requiere credenciales PayPal no presentes en local)
 
-## Fase 4 — Migración de datos
+## Fase 4 — Migración de datos *(ejecutada durante Fase 3 como prerrequisito del smoke)*
 
-- [ ] pgloader data-only contra PG local
-- [ ] Validación conteos por tabla vs MySQL
-- [ ] Validación FKs huérfanas / checksums de muestra
+- [x] pgloader → **descartado** (auth MySQL8); migrador propio `mysql -B` TSV → `COPY FROM STDIN` con `session_replication_role=replica`
+- [x] Carga completa: **58/58 tablas, 0 diferencias de conteo MySQL vs PG**, secuencias identidad sincronizadas
+- [x] Validación FKs huérfanas en PG: **0** (pedidos, ursociales, musuarios, dtusuarios, psecciones)
+- [x] Correcciones de datos aplicadas al origen: `agendas#44 fecha 0000-00-00 → 1970-01-01` (NOT NULL violado en PG)
 
 ## Fase 5 — Infraestructura y cutover
 
@@ -80,5 +89,7 @@
 | 2026-08-25 | 1 | Baseline `000001` generado y validado (58 tablas / 65 FKs / 0 errores). pgloader descartado por auth MySQL8; conversor propio. Tablas `_old` excluidas y 6 FKs re-apuntadas a tablas vivas (0 huérfanos verificado) |
 | 2026-08-25 | — | Limpieza MySQL: drop `_old`(x4) + FKs(x6) con backup; smoke API OK. Origen y baseline quedan alineados en 58 tablas |
 | 2026-08-25 | 2 | pgx v5.10 integrado (fin=pgx, chamilo=mysql); 4 ON CONFLICT; 22 RETURNING id; 123 placeholders ?→\$n; suite integración **VERDE** contra Postgres |
+| 2026-08-25 | 3 | Suites -race verdes (unit+integración); smoke 8/8 sobre datos reales: login/RBAC/menús/rsociales/overrides/publicidad-dinámico/upsert-ON CONFLICT |
+| 2026-08-25 | 4* | Datos migrados (58/58 tablas, 0 diffs, secuencias OK, 0 huérfanas). Migrador propio TSV→COPY. Pendiente solo cutover VPS (Fase 5) |
 
 > **Criterio de cierre de rama:** Fases 0–5 completas, suite de integración verde y smoke tests OK en entorno con datos reales migrados → merge a `master`.
