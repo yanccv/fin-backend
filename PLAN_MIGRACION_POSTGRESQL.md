@@ -31,9 +31,10 @@
 - [x] DDL validado contra `finai-pg-dev`: **62 tablas, 65 FKs, 61 índices, 0 errores**; ciclo up→down→up OK
 
 **Decisiones registradas (Fase 1):**
-1. Tablas `_old` se INCLUYEN en el baseline: `pedidos`, `dfacturas`, `tpublicidad`, `ursociales`, `psecciones`, `asesoria_usuario` tienen FKs vivas hacia ellas.
+1. Tablas `_old` EXCLUIDAS del baseline (`aasesoria_old`, `servicios_old`, `paginas_old`, `rsociales_old`): son legado de una limpieza incompleta en MySQL. Evidencia: el código Go tiene **0 referencias** a ellas; los hijos (`pedidos`, `dfacturas`, `tpublicidad`, `psecciones`, `ursociales`, `asesoria_usuario`) tienen **0 huérfanos contra las tablas nuevas** (IDs nuevos = superconjunto). Las 6 FKs que apuntaban a `_old` fueron **re-apuntadas** a las tablas vivas.
 2. `citas.hora` perdía `ON UPDATE CURRENT_TIMESTAMP` (sin equivalente en PG). Pendiente decidir trigger en Fase 2 si el negocio lo requiere.
 3. `set('E','O')` y `set('selección',...)` → `VARCHAR(255)` sin CHECK (evitar romper valores multi-selección existentes).
+4. Limpieza posterior recomendada (fuera de esta migración): drop de `_old` + sus FKs también en MySQL origen.
 
 ## Fase 2 — Cambios de código
 
@@ -96,6 +97,6 @@
 | Fecha | Fase | Avance |
 |---|---|---|
 | 2026-08-25 | 0 | Snapshots, rama, plan, Postgres local y pgloader listos |
-| 2026-08-25 | 1 | Baseline `000001` generado y validado (62 tablas / 65 FKs / 0 errores). pgloader descartado por auth MySQL8; conversor propio. FKs a `_old` conservadas |
+| 2026-08-25 | 1 | Baseline `000001` generado y validado (58 tablas / 65 FKs / 0 errores). pgloader descartado por auth MySQL8; conversor propio. Tablas `_old` excluidas y 6 FKs re-apuntadas a tablas vivas (0 huérfanos verificado) |
 
 > **Criterio de cierre de rama:** Fases 0–5 completas, suite de integración verde y smoke tests OK en entorno con datos reales migrados → merge a `master`.
