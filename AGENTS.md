@@ -61,11 +61,28 @@ Todo el código Go generado, modificado o revisado DEBE seguir las guías de los
 ### Stack
 - Router: `chi` (NO cobra, NO gin, NO echo)
 - DB: `sqlx` + raw SQL (NO ORMs)
-- MySQL 8.4 (NO PostgreSQL)
+- BD dual motor (desde 2026-08, ver `PLAN_MIGRACION_POSTGRESQL.md`):
+  - `fin` → **PostgreSQL 16** — driver `pgx/v5/stdlib` (`sqlx.Connect("pgx", …)`)
+  - `fondoint_chamilo` → **MySQL 8.4** — driver `go-sql-driver/mysql` (LMS de terceros, NO migrar)
 - JWT: `golang-jwt/jwt/v5` HS256
 - Passwords: `bcrypt`
 - Validación: `go-playground/validator/v10`
 - Logging: `log/slog` (estándar, NO zap/logrus/zerolog)
+
+### Bases de datos — dialecto SQL por motor
+| | `fin` (PostgreSQL) | `chamilo` (MySQL) |
+|---|---|---|
+| Archivos repo | todos EXCEPTO `session_repo.go` y `course_repo.go` | solo `session_repo.go`, `course_repo.go` |
+| Placeholders | `$1, $2, …` — **NUNCA `?`** | `?` |
+| Identificadores quoteados | `"col"` comillas dobles — **NUNCA backticks** | `` `col` `` backticks |
+| Insert + PK identity | `INSERT … RETURNING id` + `GetContext` | `result.LastInsertId()` |
+| Upsert | `ON CONFLICT (uk) DO UPDATE SET col = EXCLUDED.col` | `ON DUPLICATE KEY UPDATE col = VALUES(col)` |
+| Fechas | `TIMESTAMPTZ` en UTC; sin `ON UPDATE CURRENT_TIMESTAMP` | `DATETIME` / `CURRENT_TIMESTAMP` |
+
+- El esquema de `fin` está versionado en `migrations/` (formato golang-migrate); todo cambio
+  de schema nuevo va en una migración incremental, NUNCA editando el baseline `000001`.
+- La API abre AMBAS conexiones al arranque (`repository.NewRepositories`): si alguna BD no es
+  alcanzable el server no inicia.
 
 ### Patrones obligatorios
 1. `ctx := r.Context()` en handler, después de `decodeJSON`/`validate`, antes de llamar a service/repo
@@ -91,6 +108,10 @@ Todo el código Go generado, modificado o revisado DEBE seguir las guías de los
 - Paquetes: sin `utils`, `helpers`, `common` (excepto `handler/helpers.go` existente)
 
 ## Referencias locales
+- `PLAN_MIGRACION_POSTGRESQL.md` — Migración MySQL→PostgreSQL: decisiones, fases y estado
+- `migrations/000001_init.up.sql` — Esquema PostgreSQL vigente de la BD `fin`
+- `deploy/migrate-mysql-to-pg.py` — Migrador de datos MySQL→PG (re-ejecutable, idempotente)
+- `deploy/backup-pg.sh` — Backup diario `pg_dump -Fc` (cron)
 - `PLAN_MEJORAS_4_8.md` — Roadmap de mejoras pendientes (puntos 4 al 8)
 - `internal/handler/helpers.go` — Funciones helper estándar
 - `internal/config/config.go` — Config centralizada
