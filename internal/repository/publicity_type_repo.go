@@ -41,7 +41,7 @@ func (r *PublicityTypeRepository) FindAll(ctx context.Context) ([]model.Tpublici
 func (r *PublicityTypeRepository) ListAllWithServicio(ctx context.Context) ([]model.TpublicidadWithServicio, error) {
 	var items []model.TpublicidadWithServicio
 	err := r.db.SelectContext(ctx, &items, `
-		SELECT t.*, s.id AS `+"`servicio.id`"+`, s.servicio AS `+"`servicio.servicio`"+`
+		SELECT t.*, s.id AS `+"\"servicio.id\""+`, s.servicio AS `+"\"servicio.servicio\""+`
 		FROM tpublicidad t
 		JOIN servicios s ON s.id = t.idservicio
 		ORDER BY t.tpublicidad`)
@@ -54,7 +54,7 @@ func (r *PublicityTypeRepository) ListAllWithServicio(ctx context.Context) ([]mo
 func (r *PublicityTypeRepository) ListActiveWithServicio(ctx context.Context) ([]model.TpublicidadWithServicio, error) {
 	var items []model.TpublicidadWithServicio
 	err := r.db.SelectContext(ctx, &items, `
-		SELECT t.*, s.id AS `+"`servicio.id`"+`, s.servicio AS `+"`servicio.servicio`"+`
+		SELECT t.*, s.id AS `+"\"servicio.id\""+`, s.servicio AS `+"\"servicio.servicio\""+`
 		FROM tpublicidad t
 		JOIN servicios s ON s.id = t.idservicio
 		WHERE t.estatus = 1
@@ -68,7 +68,7 @@ func (r *PublicityTypeRepository) ListActiveWithServicio(ctx context.Context) ([
 func (r *PublicityTypeRepository) FindByIDWithServicio(ctx context.Context, id int) (*model.TpublicidadWithServicio, error) {
 	var item model.TpublicidadWithServicio
 	err := r.db.GetContext(ctx, &item, `
-		SELECT t.*, s.id AS `+"`servicio.id`"+`, s.servicio AS `+"`servicio.servicio`"+`
+		SELECT t.*, s.id AS `+"\"servicio.id\""+`, s.servicio AS `+"\"servicio.servicio\""+`
 		FROM tpublicidad t
 		JOIN servicios s ON s.id = t.idservicio
 		WHERE t.id = $1`, id)
