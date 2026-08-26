@@ -10,7 +10,7 @@ services:
     env_file:
       - .env
     volumes:
-      - uploads:/app/uploads
+      - uploads:/var/www/files   # FILE_UPLOAD_PATH default del config; persiste entre recreaciones
     depends_on:
       db:
         condition: service_healthy
