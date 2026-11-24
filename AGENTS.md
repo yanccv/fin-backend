@@ -135,8 +135,10 @@ curl http://localhost:8080/api/health
 Servicios/puertos: API `:8080`, PostgreSQL `:5433` (BD `fin`), MySQL `:3307` (BD `fondoint_chamilo`).
 
 Notas:
-- `dbpg` corre como `1000:1000` porque `../postgres/data` pertenece a `yan:yan`.
-- Usa volúmenes Docker nombrados para MySQL/uploads; no depende de `/var/lib/mysql` ni `/var/www/html/uploads` en el host.
+- `dbpg` corre como `1000:1000` porque `/srv/http/gits/fin/postgres/data` pertenece a `yan:yan`.
+- PostgreSQL usa bind mount a `/srv/http/gits/fin/postgres/data` (data real existente).
+- MySQL usa bind mount a `/srv/http/gits/fin/mysql/data` (crear si no existe).
+- Uploads usa bind mount a `/srv/http/gits/backend/uploads` (crear si no existe).
 - Sobreescribe el healthcheck de la API a `/api/health` (el Dockerfile chequea `/` y devuelve 404).
 - `fondoint_chamilo` arranca vacía: endpoints de cursos/sesiones devuelven 500 hasta importar el esquema Chamilo real.
 - Para apagar: `docker compose -f docker-compose.local.yml down` (sin `-v`).
