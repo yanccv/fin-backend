@@ -107,6 +107,49 @@ Todo el código Go generado, modificado o revisado DEBE seguir las guías de los
 - Servicios: métodos con nombre descriptivo, sin prefijo `Get`/`Set` innecesario
 - Paquetes: sin `utils`, `helpers`, `common` (excepto `handler/helpers.go` existente)
 
+## Ejecución local con Docker
+
+Hay dos compose distintos; usa el que corresponda al entorno:
+
+| Archivo | Cuándo usarlo | Estado verificado |
+|---|---|---|
+| `docker-compose.local.yml` | Dev local con el cluster PG16 pegado en `../postgres/data` | **Verificado** en esta máquina |
+| `docker-compose.yml` | Layout de despliegue con bind mounts del host | **No funciona tal cual** en este entorno local |
+
+### `docker-compose.local.yml` (recomendado en dev local)
+
+Requisitos: `backend/.env` con las credenciales (copiar desde `.env.example`; el compose también lee `MYQL_PASSWORD`, typo real) y el cluster PostgreSQL en `../postgres/data`.
+
+```bash
+cd backend
+docker compose -f docker-compose.local.yml up -d --build
+```
+
+Verificación:
+
+```bash
+curl http://localhost:8080/api/health
+# {"status":"ok","version":"1.0.0"}
+```
+
+Servicios/puertos: API `:8080`, PostgreSQL `:5433` (BD `fin`), MySQL `:3307` (BD `fondoint_chamilo`).
+
+Notas:
+- `dbpg` corre como `1000:1000` porque `../postgres/data` pertenece a `yan:yan`.
+- Usa volúmenes Docker nombrados para MySQL/uploads; no depende de `/var/lib/mysql` ni `/var/www/html/uploads` en el host.
+- Sobreescribe el healthcheck de la API a `/api/health` (el Dockerfile chequea `/` y devuelve 404).
+- `fondoint_chamilo` arranca vacía: endpoints de cursos/sesiones devuelven 500 hasta importar el esquema Chamilo real.
+- Para apagar: `docker compose -f docker-compose.local.yml down` (sin `-v`).
+
+### `docker-compose.yml` (repo/despliegue)
+
+Define los mismos 3 servicios, pero en esta máquina no levanta tal cual porque:
+
+- Usa bind mounts a rutas del host que deben existir: `/var/www/html/uploads`, `/var/lib/pgsql`, `/var/lib/mysql` (`chown 70:70` para PG).
+- Apunta PostgreSQL a `/var/lib/pgsql`, no al cluster local `../postgres/data`.
+- Requiere que `8080`, `5433`, `3307` estén libres.
+- No sobreescribe el healthcheck de la API a `/api/health`.
+
 ## Referencias locales
 - `PLAN_MIGRACION_POSTGRESQL.md` — Migración MySQL→PostgreSQL: decisiones, fases y estado
 - `migrations/000001_init.up.sql` — Esquema PostgreSQL vigente de la BD `fin`
