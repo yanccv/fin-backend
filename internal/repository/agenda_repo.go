@@ -22,7 +22,7 @@ func NewAgendaRepository(db *sqlx.DB) *AgendaRepository {
 func (r *AgendaRepository) FindActiveByUser(ctx context.Context, userID int) ([]model.Agenda, error) {
 	var agendas []model.Agenda
 	err := r.db.SelectContext(ctx, &agendas,
-		"SELECT * FROM agendas WHERE idusuario = $1 AND estatus = 1 AND fecha >= CURDATE() ORDER BY fecha",
+		"SELECT * FROM agendas WHERE idusuario = $1 AND estatus = 1 AND fecha >= CURRENT_DATE ORDER BY fecha",
 		userID)
 	if err != nil {
 		return nil, fmt.Errorf("listar agendas activas por usuario: %w", err)
