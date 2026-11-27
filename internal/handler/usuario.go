@@ -9,6 +9,7 @@ import (
 
 	"github.com/fin-ai/api/internal/middleware"
 	"github.com/fin-ai/api/internal/model"
+	"github.com/fin-ai/api/internal/repository"
 	"github.com/fin-ai/api/internal/service"
 	"github.com/go-chi/chi/v5"
 )
@@ -212,6 +213,13 @@ func (h *Handlers) GetProfessionalProfile(w http.ResponseWriter, r *http.Request
 		experiencia = []model.Experiencia{}
 	}
 
+	redesConURL := make([]repository.RsocialeWithURL, 0, len(redes))
+	for _, red := range redes {
+		if strings.TrimSpace(red.URL) != "" {
+			redesConURL = append(redesConURL, red)
+		}
+	}
+
 	var ciudadObj interface{}
 	if user.IDCiudad != nil {
 		c, err := h.repos.Ciudad.FindByID(ctx, *user.IDCiudad)
@@ -256,7 +264,7 @@ func (h *Handlers) GetProfessionalProfile(w http.ResponseWriter, r *http.Request
 		"soy":             user.Soy,
 		"idprofesion":     user.IDProfesion,
 		"profesion":       profesionObj,
-		"rss":             redes,
+		"rss":             redesConURL,
 		"foto":            user.Foto,
 		"formacion":       formacion,
 		"experiencia":     experiencia,

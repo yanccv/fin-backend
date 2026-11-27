@@ -75,7 +75,7 @@ volumes:
     driver_opts:
       type: none
       o: bind
-      device: /srv/http/gits/backend/uploads
+      device: /srv/http/gits/fin/backend/uploads
   pg-data:
     driver: local
     driver_opts:

@@ -5,9 +5,11 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/fin-ai/api/internal/middleware"
 	"github.com/fin-ai/api/internal/model"
+	"github.com/fin-ai/api/internal/repository"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -149,7 +151,47 @@ func (h *Handlers) GetAsesores(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusInternalServerError, "error al obtener asesores")
 		return
 	}
-	respondSuccess(w, users)
+
+	result := make([]map[string]interface{}, 0, len(users))
+	for _, u := range users {
+		item := map[string]interface{}{
+			"id":          u.ID,
+			"dni":         u.DNI,
+			"nombres":     u.Nombres,
+			"apellidos":   u.Apellidos,
+			"correo":      u.Correo,
+			"tmovil":      u.TMovil,
+			"tfijo":       u.TFijo,
+			"ciudad":      u.Ciudad,
+			"direccion":   u.Direccion,
+			"fregistro":   u.FRegistro,
+			"lconexion":   u.LConexion,
+			"soy":         u.Soy,
+			"estatus":     u.Estatus,
+			"idciudad":    u.IDCiudad,
+			"idprofesion": u.IDProfesion,
+		}
+		if u.Foto != "" {
+			item["foto"] = u.Foto
+		}
+
+		redes, err := h.repos.Ursociales.FindByUser(ctx, u.ID)
+		if err == nil {
+			redesConURL := make([]repository.RsocialeWithURL, 0, len(redes))
+			for _, red := range redes {
+				if strings.TrimSpace(red.URL) != "" {
+					redesConURL = append(redesConURL, red)
+				}
+			}
+			if len(redesConURL) > 0 {
+				item["rss"] = redesConURL
+			}
+		}
+
+		result = append(result, item)
+	}
+
+	respondSuccess(w, result)
 }
 
 func (h *Handlers) GetUsersByArea(w http.ResponseWriter, r *http.Request) {
