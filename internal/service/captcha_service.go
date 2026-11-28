@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -111,18 +113,35 @@ func (s *CaptchaService) verifyEnterprise(ctx context.Context, token string) err
 	}
 	defer resp.Body.Close()
 
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("captcha decode: %w", err)
+	}
+
 	var result enterpriseAssessmentResponse
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	if err := json.Unmarshal(respBody, &result); err != nil {
 		return fmt.Errorf("captcha decode: %w", err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		slog.Warn("captcha enterprise rechazado", "status", resp.StatusCode, "body", string(respBody))
 		return fmt.Errorf("captcha inválido")
 	}
 
 	if !result.TokenProperties.Valid || result.TokenProperties.Action != "subscribe" {
+		slog.Warn("captcha enterprise token inválido",
+			"valid", result.TokenProperties.Valid,
+			"action", result.TokenProperties.Action,
+			"invalidReason", result.TokenProperties.InvalidReason,
+			"score", result.RiskAnalysis.Score,
+		)
 		return fmt.Errorf("captcha inválido")
 	}
 	if result.RiskAnalysis.Score < s.cfg.CaptchaMinScore {
+		slog.Warn("captcha enterprise score bajo",
+			"score", result.RiskAnalysis.Score,
+			"minScore", s.cfg.CaptchaMinScore,
+			"action", result.TokenProperties.Action,
+		)
 		return fmt.Errorf("captcha inválido")
 	}
 
