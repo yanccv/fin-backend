@@ -25,6 +25,11 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
+	if err := h.svc.Captcha.VerifyAction(ctx, req.Captcha, "login"); err != nil {
+		respondError(w, http.StatusBadRequest, "captcha inválido")
+		return
+	}
+
 	token, payload, err := h.svc.Auth.Login(ctx, req.Email, req.Password)
 	if err != nil {
 		slog.Warn("login failed",
@@ -96,7 +101,7 @@ func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	if err := h.svc.Captcha.Verify(ctx, req.Captcha); err != nil {
+	if err := h.svc.Captcha.VerifyAction(ctx, req.Captcha, "register"); err != nil {
 		respondError(w, http.StatusBadRequest, "captcha inválido")
 		return
 	}
