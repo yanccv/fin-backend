@@ -38,8 +38,15 @@ func NewCaptchaService(cfg *config.Config) *CaptchaService {
 }
 
 func (s *CaptchaService) Verify(ctx context.Context, token string) error {
+	return s.VerifyAction(ctx, token, "subscribe")
+}
+
+func (s *CaptchaService) VerifyAction(ctx context.Context, token, action string) error {
+	if action == "" {
+		action = "subscribe"
+	}
 	if s.cfg.CaptchaProject != "" && s.cfg.CaptchaAPIKey != "" && s.cfg.CaptchaSiteKey != "" {
-		return s.verifyEnterprise(ctx, token)
+		return s.verifyEnterprise(ctx, token, action)
 	}
 	if s.cfg.CaptchaSecret == "" {
 		return nil
@@ -78,7 +85,7 @@ func (s *CaptchaService) verifyLegacy(ctx context.Context, token string) error {
 	return nil
 }
 
-func (s *CaptchaService) verifyEnterprise(ctx context.Context, token string) error {
+func (s *CaptchaService) verifyEnterprise(ctx context.Context, token, action string) error {
 	if strings.TrimSpace(token) == "" {
 		return fmt.Errorf("captcha inválido")
 	}
@@ -87,7 +94,7 @@ func (s *CaptchaService) verifyEnterprise(ctx context.Context, token string) err
 		"event": map[string]string{
 			"token":          token,
 			"siteKey":        s.cfg.CaptchaSiteKey,
-			"expectedAction": "subscribe",
+			"expectedAction": action,
 		},
 	}
 	body, err := json.Marshal(payload)
@@ -127,7 +134,7 @@ func (s *CaptchaService) verifyEnterprise(ctx context.Context, token string) err
 		return fmt.Errorf("captcha inválido")
 	}
 
-	if !result.TokenProperties.Valid || result.TokenProperties.Action != "subscribe" {
+	if !result.TokenProperties.Valid || result.TokenProperties.Action != action {
 		slog.Warn("captcha enterprise token inválido",
 			"valid", result.TokenProperties.Valid,
 			"action", result.TokenProperties.Action,

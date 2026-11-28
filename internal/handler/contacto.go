@@ -27,7 +27,7 @@ func (h *Handlers) SubmitContact(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	if err := h.svc.Captcha.Verify(ctx, req.Captcha); err != nil {
+	if err := h.svc.Captcha.VerifyAction(ctx, req.Captcha, "contact"); err != nil {
 		respondError(w, http.StatusBadRequest, "captcha inválido")
 		return
 	}
@@ -65,7 +65,7 @@ func (h *Handlers) Subscribe(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	if err := h.svc.Captcha.Verify(ctx, req.Captcha); err != nil {
+	if err := h.svc.Captcha.VerifyAction(ctx, req.Captcha, "subscribe"); err != nil {
 		respondError(w, http.StatusBadRequest, "captcha inválido")
 		return
 	}
