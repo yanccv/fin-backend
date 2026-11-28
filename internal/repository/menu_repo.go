@@ -71,9 +71,13 @@ func (r *MenuRepository) FindByID(ctx context.Context, id int) (*model.Menu, err
 
 func (r *MenuRepository) Create(ctx context.Context, m *model.Menu) (int64, error) {
 	var id int64
+	permisos := m.Permisos
+	if permisos == "" {
+		permisos = "[]"
+	}
 	err := r.db.GetContext(ctx, &id,
 		"INSERT INTO menu (caption, icono, link, target, permisos, ordenm, ordensm, padre, estatus) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
-		m.Caption, m.Icono, m.Link, "", "[]", m.Orden, 0, m.IDPadre, m.Estatus)
+		m.Caption, m.Icono, m.Link, "", permisos, m.Orden, 0, m.IDPadre, m.Estatus)
 	if err != nil {
 		return 0, fmt.Errorf("crear menu: %w", err)
 	}
@@ -85,9 +89,13 @@ func (r *MenuRepository) Update(ctx context.Context, m *model.Menu) error {
 	if m.OrdenSM != nil {
 		ordensm = *m.OrdenSM
 	}
+	permisos := m.Permisos
+	if permisos == "" {
+		permisos = "[]"
+	}
 	_, err := r.db.ExecContext(ctx,
-		"UPDATE menu SET caption=$1, icono=$2, link=$3, ordenm=$4, ordensm=$5, padre=$6, estatus=$7 WHERE id=$8",
-		m.Caption, m.Icono, m.Link, m.Orden, ordensm, m.IDPadre, m.Estatus, m.ID)
+		"UPDATE menu SET caption=$1, icono=$2, link=$3, ordenm=$4, ordensm=$5, padre=$6, estatus=$7, permisos=$8 WHERE id=$9",
+		m.Caption, m.Icono, m.Link, m.Orden, ordensm, m.IDPadre, m.Estatus, permisos, m.ID)
 	if err != nil {
 		return fmt.Errorf("actualizar menu: %w", err)
 	}
