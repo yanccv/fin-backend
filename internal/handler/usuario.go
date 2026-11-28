@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -22,6 +23,39 @@ func (h *Handlers) ListUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respondSuccess(w, users)
+}
+
+func (h *Handlers) DeleteUser(w http.ResponseWriter, r *http.Request) {
+	claims := middleware.GetUserClaims(r)
+	if claims == nil {
+		respondError(w, http.StatusUnauthorized, "no autorizado")
+		return
+	}
+
+	idStr := chi.URLParam(r, "id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil || id <= 0 {
+		respondError(w, http.StatusBadRequest, "id inválido")
+		return
+	}
+
+	if claims.ID == id {
+		respondError(w, http.StatusBadRequest, "no puede eliminar su propio usuario")
+		return
+	}
+
+	ctx := r.Context()
+	if err := h.repos.Usuarios.SoftDelete(ctx, id); err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			respondError(w, http.StatusNotFound, "usuario no encontrado")
+			return
+		}
+		slog.Warn("error al eliminar usuario", "userID", id, "error", err)
+		respondError(w, http.StatusInternalServerError, "error al eliminar usuario")
+		return
+	}
+
+	respondSuccessMsg(w, "usuario eliminado")
 }
 
 func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {

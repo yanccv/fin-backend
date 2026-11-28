@@ -118,7 +118,7 @@ func (r *UsuarioRepository) SearchFiltered(ctx context.Context, searchPhrase str
 	searchPhrase = strings.TrimSpace(searchPhrase)
 	hasSearch := searchPhrase != "" && len(fields) > 0
 
-	var whereClause string
+	whereClause := " WHERE estatus = 1"
 	var args []interface{}
 
 	if hasSearch {
@@ -131,7 +131,7 @@ func (r *UsuarioRepository) SearchFiltered(ctx context.Context, searchPhrase str
 			args = append(args, "%"+searchPhrase+"%")
 		}
 		if len(conditions) > 0 {
-			whereClause = " WHERE " + strings.Join(conditions, " OR ")
+			whereClause += " AND (" + strings.Join(conditions, " OR ") + ")"
 		}
 	}
 
@@ -201,6 +201,21 @@ func (r *UsuarioRepository) AssignAreas(ctx context.Context, userID int, areaIDs
 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("confirmar transaccion: %w", err)
+	}
+	return nil
+}
+
+func (r *UsuarioRepository) SoftDelete(ctx context.Context, id int) error {
+	res, err := r.db.ExecContext(ctx, "UPDATE usuarios SET estatus = 0 WHERE id = $1 AND estatus = 1", id)
+	if err != nil {
+		return fmt.Errorf("eliminar usuario: %w", err)
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("verificar eliminación de usuario: %w", err)
+	}
+	if rows == 0 {
+		return fmt.Errorf("usuario %d: %w", id, ErrNotFound)
 	}
 	return nil
 }

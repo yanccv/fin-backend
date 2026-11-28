@@ -94,6 +94,7 @@ func Setup(r chi.Router, h *handler.Handlers) {
 			// del menú "Listado de Usuarios" (id 23).
 			auth.With(h.RequirePermission(23, "visibility")).Get("/usuarios/list", h.ListUsers)
 			auth.With(h.RequirePermission(23, "visibility")).Get("/usuarios/searchUsers", h.SearchUsers)
+			auth.With(h.RequirePermission(23, "delete")).Delete("/usuarios/delete/{id}", h.DeleteUser)
 
 			auth.Post("/usuarios/addFormacion", h.AddEducation)
 			auth.Delete("/usuarios/deleteFormacion", h.DeleteEducation)
