@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -21,17 +22,18 @@ func (h *Handlers) ListMenus(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) CreateMenu(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Nombre  string `json:"caption" validate:"required"`
-		Icono   string `json:"icono,omitempty"`
-		Link    string `json:"link,omitempty"`
-		Target  string `json:"target,omitempty"`
-		Permisos string `json:"permisos,omitempty"`
-		OrdenM  int    `json:"ordenm,omitempty"`
-		OrdenSM int    `json:"ordensm,omitempty"`
-		Padre   *int   `json:"padre,omitempty"`
+		Nombre   string          `json:"caption" validate:"required"`
+		Icono    string          `json:"icono,omitempty"`
+		Link     string          `json:"link,omitempty"`
+		Target   string          `json:"target,omitempty"`
+		Permisos json.RawMessage `json:"permisos,omitempty"`
+		OrdenM   int             `json:"ordenm,omitempty"`
+		OrdenSM  int             `json:"ordensm,omitempty"`
+		Padre    *int            `json:"padre,omitempty"`
 	}
 
 	if err := decodeJSON(r, &req); err != nil {
+		slog.Warn("CreateMenu decode error", "error", err)
 		respondError(w, http.StatusBadRequest, "formato inválido")
 		return
 	}
@@ -42,13 +44,14 @@ func (h *Handlers) CreateMenu(w http.ResponseWriter, r *http.Request) {
 	}
 
 	menu := &model.Menu{
-		Caption: req.Nombre,
-		Icono:   req.Icono,
-		Link:    req.Link,
-		IDPadre: req.Padre,
-		Orden:   req.OrdenM,
-		OrdenSM: &req.OrdenSM,
-		Estatus: 1,
+		Caption:  req.Nombre,
+		Icono:    req.Icono,
+		Link:     req.Link,
+		IDPadre:  req.Padre,
+		Orden:    req.OrdenM,
+		OrdenSM:  &req.OrdenSM,
+		Estatus:  1,
+		Permisos: rawPermisosToString(req.Permisos),
 	}
 
 	ctx := r.Context()
@@ -68,18 +71,21 @@ func (h *Handlers) CreateMenu(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) UpdateMenu(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		ID      int    `json:"id" validate:"required"`
-		Nombre  string `json:"caption,omitempty"`
-		Icono   string `json:"icono,omitempty"`
-		Link    string `json:"link,omitempty"`
-		Target  string `json:"target,omitempty"`
-		Permisos string `json:"permisos,omitempty"`
-		Orden   int    `json:"orden,omitempty"`
-		Padre   *int   `json:"padre,omitempty"`
-		Estatus int    `json:"estatus"`
+		ID       int             `json:"id" validate:"required"`
+		Nombre   string          `json:"caption,omitempty"`
+		Icono    string          `json:"icono,omitempty"`
+		Link     string          `json:"link,omitempty"`
+		Target   string          `json:"target,omitempty"`
+		Permisos json.RawMessage `json:"permisos,omitempty"`
+		Orden    int             `json:"orden,omitempty"`
+		OrdenM   int             `json:"ordenm,omitempty"`
+		OrdenSM  *int            `json:"ordensm,omitempty"`
+		Padre    *int            `json:"padre,omitempty"`
+		Estatus  int             `json:"estatus"`
 	}
 
 	if err := decodeJSON(r, &req); err != nil {
+		slog.Warn("UpdateMenu decode error", "error", err)
 		respondError(w, http.StatusBadRequest, "formato inválido")
 		return
 	}
@@ -100,15 +106,21 @@ func (h *Handlers) UpdateMenu(w http.ResponseWriter, r *http.Request) {
 	if req.Nombre != "" {
 		menu.Caption = req.Nombre
 	}
-	if req.Icono != "" {
-		menu.Icono = req.Icono
-	}
+	menu.Icono = req.Icono
 	menu.Link = req.Link
 	menu.IDPadre = req.Padre
-	if req.Orden > 0 {
+	if req.OrdenM > 0 {
+		menu.Orden = req.OrdenM
+	} else if req.Orden > 0 {
 		menu.Orden = req.Orden
 	}
+	if req.OrdenSM != nil {
+		menu.OrdenSM = req.OrdenSM
+	}
 	menu.Estatus = req.Estatus
+	if len(req.Permisos) > 0 {
+		menu.Permisos = rawPermisosToString(req.Permisos)
+	}
 
 	if err := h.repos.Menu.Update(ctx, menu); err != nil {
 		respondError(w, http.StatusInternalServerError, "error al actualizar menú")
@@ -121,6 +133,17 @@ func (h *Handlers) UpdateMenu(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respondJSON(w, http.StatusOK, APIResponse{Success: true, Message: "Menú Actualizado", Data: menus})
+}
+
+func rawPermisosToString(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var s string
+	if err := json.Unmarshal(raw, &s); err == nil {
+		return s
+	}
+	return string(raw)
 }
 
 func (h *Handlers) ReorderMenu(w http.ResponseWriter, r *http.Request) {
