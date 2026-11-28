@@ -175,6 +175,7 @@ func Setup(r chi.Router, h *handler.Handlers) {
 			auth.With(h.RequirePermission(18, "delete")).Delete("/perfiles/delete/{id}", h.DeleteProfile)
 
 			auth.Get("/permisos/me", h.GetMyPermissions)
+			auth.Get("/permisos/list", h.ListPermisos)
 			auth.Get("/permisos/list/{id}", h.ListPermisos)
 			auth.With(h.RequirePermission(18, "visibility")).Get("/permisos/overrides/{idUsuario}", h.ListUserOverrides)
 			auth.With(h.RequirePermission(18, "edit")).Post("/permisos/overrides", h.SaveUserOverrides)
