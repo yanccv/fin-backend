@@ -47,6 +47,7 @@ func (h *Handlers) CreateMenu(w http.ResponseWriter, r *http.Request) {
 		Link:    req.Link,
 		IDPadre: req.Padre,
 		Orden:   req.OrdenM,
+		OrdenSM: &req.OrdenSM,
 		Estatus: 1,
 	}
 
@@ -57,7 +58,12 @@ func (h *Handlers) CreateMenu(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	respondSuccessMsg(w, "Menú Creado")
+	menus, err := h.repos.Menu.FindAll(ctx)
+	if err != nil {
+		respondSuccessMsg(w, "Menú Creado")
+		return
+	}
+	respondJSON(w, http.StatusOK, APIResponse{Success: true, Message: "Menú Creado", Data: menus})
 }
 
 func (h *Handlers) UpdateMenu(w http.ResponseWriter, r *http.Request) {
@@ -97,12 +103,8 @@ func (h *Handlers) UpdateMenu(w http.ResponseWriter, r *http.Request) {
 	if req.Icono != "" {
 		menu.Icono = req.Icono
 	}
-	if req.Link != "" {
-		menu.Link = req.Link
-	}
-	if req.Padre != nil {
-		menu.IDPadre = req.Padre
-	}
+	menu.Link = req.Link
+	menu.IDPadre = req.Padre
 	if req.Orden > 0 {
 		menu.Orden = req.Orden
 	}
@@ -113,7 +115,12 @@ func (h *Handlers) UpdateMenu(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	respondSuccessMsg(w, "Menú Actualizado")
+	menus, err := h.repos.Menu.FindAll(ctx)
+	if err != nil {
+		respondSuccessMsg(w, "Menú Actualizado")
+		return
+	}
+	respondJSON(w, http.StatusOK, APIResponse{Success: true, Message: "Menú Actualizado", Data: menus})
 }
 
 func (h *Handlers) ReorderMenu(w http.ResponseWriter, r *http.Request) {
