@@ -29,8 +29,12 @@ type Config struct {
 	PayPalSecret   string
 	PayPalMode     string
 
-	CaptchaSecret string
-	CaptchaURL    string
+	CaptchaSecret  string
+	CaptchaURL     string
+	CaptchaProject string
+	CaptchaAPIKey  string
+	CaptchaSiteKey string
+	CaptchaMinScore float64
 
 	SMTPHost     string
 	SMTPPort     int
@@ -92,8 +96,12 @@ func Load() *Config {
 		PayPalSecret:   getEnv("PAYPAL_SECRET", ""),
 		PayPalMode:     getEnv("PAYPAL_MODE", "sandbox"),
 
-		CaptchaSecret: getEnv("CAPTCHA_SECRET", ""),
-		CaptchaURL:    "https://www.google.com/recaptcha/api/siteverify",
+		CaptchaSecret:   getEnv("CAPTCHA_SECRET", ""),
+		CaptchaURL:      "https://www.google.com/recaptcha/api/siteverify",
+		CaptchaProject:  getEnv("CAPTCHA_PROJECT_ID", ""),
+		CaptchaAPIKey:   getEnv("CAPTCHA_API_KEY", ""),
+		CaptchaSiteKey:  getEnv("CAPTCHA_SITE_KEY", ""),
+		CaptchaMinScore: getEnvFloat("CAPTCHA_MIN_SCORE", 0.5),
 
 		SMTPHost:     getEnv("SMTP_HOST", "mail.fondointeractivodenegocios.com"),
 		SMTPPort:     getEnvInt("SMTP_PORT", 581),
@@ -126,6 +134,15 @@ func getEnvInt(key string, fallback int) int {
 	if val := os.Getenv(key); val != "" {
 		if i, err := strconv.Atoi(val); err == nil {
 			return i
+		}
+	}
+	return fallback
+}
+
+func getEnvFloat(key string, fallback float64) float64 {
+	if val := os.Getenv(key); val != "" {
+		if f, err := strconv.ParseFloat(val, 64); err == nil {
+			return f
 		}
 	}
 	return fallback
