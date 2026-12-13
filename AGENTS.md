@@ -123,7 +123,9 @@ Requisitos: `backend/.env` con las credenciales (copiar desde `.env.example`). P
 ```bash
 cd postgres && ./start.sh prod            # se une a la red externa fin-network-db
 cd mysql    && ./start.sh prod            # usa la misma red externa
-cd backend  && docker compose -f docker-compose.local.yml up -d --build
+cd backend  && ./start.sh prod              # usa backend/.env
+# o en modo dev con credenciales de ejemplo:
+cd backend  && ./start.sh dev               # usa backend/.env.example
 ```
 
 Verificación:
