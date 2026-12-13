@@ -136,8 +136,8 @@ curl http://localhost:8080/api/health
 Servicios/puertos: API `:8080`, PostgreSQL `finai-pg:5432` (host `:54322`), MySQL `finai-mysql:3306` (host `:3307`, BD `fondoint_chamilo`).
 
 Notas:
-- El contenedor `finai-pg` corre como `1000:1000` porque `/srv/http/gits/fin/postgres/data` pertenece a `yan:yan`.
-- MySQL corre como `999:999` (usuario `mysql`); `mysql/fix-perms.sh` ajusta `data/` y `logs/`.
+- `finai-pg` corre con el UID/GID definido en `postgres/.env` (`DB_UID`/`DB_GID`); `postgres/fix-perms.sh` lo detecta del dueño de `data/`.
+- `finai-mysql` corre con el UID/GID definido en `mysql/.env` (`DB_UID`/`DB_GID`); `mysql/fix-perms.sh` lo detecta del dueño de `data/`.
 - Los tres compose comparten la red nombrada `finai-net`; `DB_FIN_HOST=finai-pg` y `DB_CHAMILO_HOST=finai-mysql`.
 - PostgreSQL usa bind mount a `/srv/http/gits/fin/postgres/data`; MySQL a `/srv/http/gits/fin/mysql/data`.
 - Uploads usa bind mount a `/srv/http/gits/backend/uploads` (crear si no existe).
