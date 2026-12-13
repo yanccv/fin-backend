@@ -1,5 +1,6 @@
-# Variante local: usa el cluster PG16 pegado en ../postgres/data (propiedad de yan:yan).
-# No toca docker-compose.yml (que espera /var/lib/pgsql con uid 70).
+# Variante local: PostgreSQL corre en su propio compose (../postgres, repo fin-pg)
+# y este compose solo levanta API + MySQL, unidos a la red compartida `finai-net`.
+# La API alcanza PostgreSQL como host `finai-pg:5432`.
 services:
   api:
     build:
@@ -22,30 +23,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      dbpg:
-        condition: service_healthy
-    networks:
-      - finai-net
-
-  dbpg:
-    image: postgres:16.16
-    container_name: finai-pg
-    restart: unless-stopped
-    user: "1000:1000"
-    environment:
-      POSTGRES_PASSWORD: ${DB_FIN_PASSWORD}
-      POSTGRES_USER: ${DB_FIN_USER:-postgres}
-      POSTGRES_DB: ${DB_FIN_NAME:-fin}
-    ports:
-      - "5433:5432"
-    volumes:
-      - pg-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_FIN_USER:-postgres} -d ${DB_FIN_NAME:-fin}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
     networks:
       - finai-net
 
@@ -76,12 +53,7 @@ volumes:
       type: none
       o: bind
       device: /srv/http/gits/fin/backend/uploads
-  pg-data:
-    driver: local
-    driver_opts:
-      type: none
-      o: bind
-      device: /srv/http/gits/fin/postgres/data
+
   mysql-data:
     driver: local
     driver_opts:
@@ -91,4 +63,5 @@ volumes:
 
 networks:
   finai-net:
+    name: finai-net
     driver: bridge

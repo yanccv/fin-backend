@@ -113,16 +113,16 @@ Hay dos compose distintos; usa el que corresponda al entorno:
 
 | Archivo | Cuándo usarlo | Estado verificado |
 |---|---|---|
-| `docker-compose.local.yml` | Dev local con el cluster PG16 pegado en `../postgres/data` | **Verificado** en esta máquina |
+| `docker-compose.local.yml` | Dev local: API + MySQL; PostgreSQL vive en su propio compose (`../postgres`, repo `fin-pg`) | **Verificado** en esta máquina |
 | `docker-compose.yml` | Layout de despliegue con bind mounts del host | **No funciona tal cual** en este entorno local |
 
 ### `docker-compose.local.yml` (recomendado en dev local)
 
-Requisitos: `backend/.env` con las credenciales (copiar desde `.env.example`; el compose también lee `MYQL_PASSWORD`, typo real) y el cluster PostgreSQL en `../postgres/data`.
+Requisitos: `backend/.env` con las credenciales (copiar desde `.env.example`; el compose también lee `MYQL_PASSWORD`, typo real). PostgreSQL se levanta aparte, en `../postgres` (repo `fin-pg`):
 
 ```bash
-cd backend
-docker compose -f docker-compose.local.yml up -d --build
+cd postgres && docker compose up -d      # crea/usa la red finai-net
+cd backend  && docker compose -f docker-compose.local.yml up -d --build
 ```
 
 Verificación:
@@ -132,10 +132,11 @@ curl http://localhost:8080/api/health
 # {"status":"ok","version":"1.0.0"}
 ```
 
-Servicios/puertos: API `:8080`, PostgreSQL `:5433` (BD `fin`), MySQL `:3307` (BD `fondoint_chamilo`).
+Servicios/puertos: API `:8080`, PostgreSQL `finai-pg:5432` dentro de la red `finai-net` (host `:54322`), MySQL `:3307` (BD `fondoint_chamilo`).
 
 Notas:
-- `dbpg` corre como `1000:1000` porque `/srv/http/gits/fin/postgres/data` pertenece a `yan:yan`.
+- El contenedor `finai-pg` corre como `1000:1000` porque `/srv/http/gits/fin/postgres/data` pertenece a `yan:yan`.
+- Ambos compose comparten la red nombrada `finai-net`; `DB_FIN_HOST=finai-pg`.
 - PostgreSQL usa bind mount a `/srv/http/gits/fin/postgres/data` (data real existente).
 - MySQL usa bind mount a `/srv/http/gits/fin/mysql/data` (crear si no existe).
 - Uploads usa bind mount a `/srv/http/gits/backend/uploads` (crear si no existe).
