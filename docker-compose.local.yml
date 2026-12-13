@@ -1,6 +1,7 @@
-# Variante local: PostgreSQL corre en su propio compose (../postgres, repo fin-pg)
-# y este compose solo levanta API + MySQL, unidos a la red compartida `finai-net`.
-# La API alcanza PostgreSQL como host `finai-pg:5432`.
+# Variante local: PostgreSQL y MySQL corren en sus propios compose
+# (../postgres = repo fin-pg, ../mysql = repo fin-mysql).
+# Este compose solo levanta la API, unida a la red compartida `finai-net`.
+# La API alcanza PostgreSQL como `finai-pg:5432` y MySQL como `finai-mysql:3306`.
 services:
   api:
     build:
@@ -20,29 +21,6 @@ services:
       timeout: 3s
       start_period: 5s
       retries: 3
-    depends_on:
-      db:
-        condition: service_healthy
-    networks:
-      - finai-net
-
-  db:
-    image: mysql:8.4
-    container_name: finai-db
-    restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYQL_PASSWORD}
-      MYSQL_DATABASE: ${DB_CHAMILO_NAME:-fondoint_chamilo}
-    ports:
-      - "3307:3306"
-    volumes:
-      - mysql-data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
     networks:
       - finai-net
 
@@ -53,13 +31,6 @@ volumes:
       type: none
       o: bind
       device: /srv/http/gits/fin/backend/uploads
-
-  mysql-data:
-    driver: local
-    driver_opts:
-      type: none
-      o: bind
-      device: /srv/http/gits/fin/mysql/data
 
 networks:
   finai-net:

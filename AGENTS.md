@@ -113,15 +113,16 @@ Hay dos compose distintos; usa el que corresponda al entorno:
 
 | Archivo | Cuándo usarlo | Estado verificado |
 |---|---|---|
-| `docker-compose.local.yml` | Dev local: API + MySQL; PostgreSQL vive en su propio compose (`../postgres`, repo `fin-pg`) | **Verificado** en esta máquina |
+| `docker-compose.local.yml` | Dev local: solo API; PostgreSQL (`../postgres`, repo `fin-pg`) y MySQL (`../mysql`, repo `fin-mysql`) viven en sus propios compose | **Verificado** en esta máquina |
 | `docker-compose.yml` | Layout de despliegue con bind mounts del host | **No funciona tal cual** en este entorno local |
 
 ### `docker-compose.local.yml` (recomendado en dev local)
 
-Requisitos: `backend/.env` con las credenciales (copiar desde `.env.example`; el compose también lee `MYQL_PASSWORD`, typo real). PostgreSQL se levanta aparte, en `../postgres` (repo `fin-pg`):
+Requisitos: `backend/.env` con las credenciales (copiar desde `.env.example`). PostgreSQL y MySQL se levantan aparte:
 
 ```bash
-cd postgres && docker compose up -d      # crea/usa la red finai-net
+cd postgres && ./start.sh prod            # crea/usa la red finai-net
+cd mysql    && ./start.sh prod            # usa la misma red finai-net
 cd backend  && docker compose -f docker-compose.local.yml up -d --build
 ```
 
@@ -132,13 +133,13 @@ curl http://localhost:8080/api/health
 # {"status":"ok","version":"1.0.0"}
 ```
 
-Servicios/puertos: API `:8080`, PostgreSQL `finai-pg:5432` dentro de la red `finai-net` (host `:54322`), MySQL `:3307` (BD `fondoint_chamilo`).
+Servicios/puertos: API `:8080`, PostgreSQL `finai-pg:5432` (host `:54322`), MySQL `finai-mysql:3306` (host `:3307`, BD `fondoint_chamilo`).
 
 Notas:
 - El contenedor `finai-pg` corre como `1000:1000` porque `/srv/http/gits/fin/postgres/data` pertenece a `yan:yan`.
-- Ambos compose comparten la red nombrada `finai-net`; `DB_FIN_HOST=finai-pg`.
-- PostgreSQL usa bind mount a `/srv/http/gits/fin/postgres/data` (data real existente).
-- MySQL usa bind mount a `/srv/http/gits/fin/mysql/data` (crear si no existe).
+- MySQL corre como `999:999` (usuario `mysql`); `mysql/fix-perms.sh` ajusta `data/` y `logs/`.
+- Los tres compose comparten la red nombrada `finai-net`; `DB_FIN_HOST=finai-pg` y `DB_CHAMILO_HOST=finai-mysql`.
+- PostgreSQL usa bind mount a `/srv/http/gits/fin/postgres/data`; MySQL a `/srv/http/gits/fin/mysql/data`.
 - Uploads usa bind mount a `/srv/http/gits/backend/uploads` (crear si no existe).
 - Sobreescribe el healthcheck de la API a `/api/health` (el Dockerfile chequea `/` y devuelve 404).
 - `fondoint_chamilo` arranca vacía: endpoints de cursos/sesiones devuelven 500 hasta importar el esquema Chamilo real.
