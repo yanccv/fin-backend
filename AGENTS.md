@@ -121,8 +121,8 @@ Hay dos compose distintos; usa el que corresponda al entorno:
 Requisitos: `backend/.env` con las credenciales (copiar desde `.env.example`). PostgreSQL y MySQL se levantan aparte:
 
 ```bash
-cd postgres && ./start.sh prod            # crea/usa la red finai-net
-cd mysql    && ./start.sh prod            # usa la misma red finai-net
+cd postgres && ./start.sh prod            # se une a la red externa fin-network-db
+cd mysql    && ./start.sh prod            # usa la misma red externa
 cd backend  && docker compose -f docker-compose.local.yml up -d --build
 ```
 
@@ -138,7 +138,7 @@ Servicios/puertos: API `:8080`, PostgreSQL `finai-pg:5432` (host `:54322`), MySQ
 Notas:
 - `finai-pg` corre con el UID/GID definido en `postgres/.env` (`DB_UID`/`DB_GID`); `postgres/fix-perms.sh` lo detecta del dueño de `data/`.
 - `finai-mysql` corre con el UID/GID definido en `mysql/.env` (`DB_UID`/`DB_GID`); `mysql/fix-perms.sh` lo detecta del dueño de `data/`.
-- Los tres compose comparten la red nombrada `finai-net`; `DB_FIN_HOST=finai-pg` y `DB_CHAMILO_HOST=finai-mysql`.
+- PostgreSQL y MySQL comparten la red externa `fin-network-db`; el backend se une a esa red más `fin-network-code`. `DB_FIN_HOST=finai-pg` (`:5432` interno, `:54322` en el host) y `DB_CHAMILO_HOST=finai-mysql` (`:3306` interno, `:3307` en el host).
 - PostgreSQL usa bind mount a `/srv/http/gits/fin/postgres/data`; MySQL a `/srv/http/gits/fin/mysql/data`.
 - Uploads usa bind mount a `/srv/http/gits/backend/uploads` (crear si no existe).
 - Sobreescribe el healthcheck de la API a `/api/health` (el Dockerfile chequea `/` y devuelve 404).

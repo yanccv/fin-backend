@@ -1,7 +1,8 @@
 # Variante local: PostgreSQL y MySQL corren en sus propios compose
 # (../postgres = repo fin-pg, ../mysql = repo fin-mysql).
-# Este compose solo levanta la API, unida a la red compartida `finai-net`.
-# La API alcanza PostgreSQL como `finai-pg:5432` y MySQL como `finai-mysql:3306`.
+# Este compose solo levanta la API, unida a las redes externas
+# `fin-network-db` (PostgreSQL `finai-pg:5432` y MySQL `finai-mysql:3306`)
+# y `fin-network-code`.
 services:
   api:
     build:
@@ -12,7 +13,7 @@ services:
     ports:
       - "8080:8080"
     env_file:
-      - .env
+      - .env.example
     volumes:
       - uploads:/var/www/files
     healthcheck:
@@ -22,7 +23,8 @@ services:
       start_period: 5s
       retries: 3
     networks:
-      - finai-net
+      - fin-network-db
+      - fin-network-code
 
 volumes:
   uploads:
@@ -33,6 +35,7 @@ volumes:
       device: /srv/http/gits/fin/backend/uploads
 
 networks:
-  finai-net:
-    name: finai-net
-    driver: bridge
+  fin-network-db:
+    external: true
+  fin-network-code:
+    external: true
