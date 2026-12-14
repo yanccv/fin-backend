@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+if [ -z "${BASH_VERSION:-}" ]; then
+  exec bash "$0" "$@"
+fi
+set -euo pipefail
+#!/usr/bin/env bash
 # Lanza la API (docker compose) en modo prod o dev.
 #
 #   prod -> usa .env          (credenciales reales)
@@ -11,7 +16,7 @@
 # Requiere que PostgreSQL (finai-pg) y MySQL (finai-mysql) estén corriendo
 # y unidos a la red externa fin-network-db.
 
-set -euo pipefail
+#set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
