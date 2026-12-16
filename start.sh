@@ -21,15 +21,16 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-COMPOSE_FILE="docker-compose.local.yml"
 MODE="${1:-}"
 
 case "$MODE" in
   prod)
     ENV_FILE=".env"
+    COMPOSE_FILE="docker-compose.yml"
     ;;
   dev)
     ENV_FILE=".env.example"
+    COMPOSE_FILE="docker-compose.local.yml"
     ;;
   *)
     echo "Uso: $(basename "$0") {prod|dev}" >&2
