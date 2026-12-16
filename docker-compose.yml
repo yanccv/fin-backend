@@ -11,7 +11,7 @@ services:
       - .env
     user: "${DB_UID:?Define DB_UID en .env}:${DB_GID:?Define DB_GID en .env}"    
     volumes:
-      - ./uploads:/var/www/files   # FILE_UPLOAD_PATH default del config; persiste entre recreaciones
+      - ./uploads:/app/uploads   # FILE_UPLOAD_PATH default del config; persiste entre recreaciones
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/health || exit 1"]
       interval: 30s
