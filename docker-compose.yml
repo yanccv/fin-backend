@@ -9,6 +9,7 @@ services:
       - "8080:8080"
     env_file:
       - .env
+    user: "${DB_UID:?Define DB_UID en .env}:${DB_GID:?Define DB_GID en .env}"    
     volumes:
       - ./uploads:/var/www/files   # FILE_UPLOAD_PATH default del config; persiste entre recreaciones
     healthcheck:
