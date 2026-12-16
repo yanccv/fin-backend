@@ -10,7 +10,7 @@ services:
     env_file:
       - .env
     volumes:
-      - uploads:/var/www/files   # FILE_UPLOAD_PATH default del config; persiste entre recreaciones
+      - ./uploads:/var/www/files   # FILE_UPLOAD_PATH default del config; persiste entre recreaciones
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/health || exit 1"]
       interval: 30s
@@ -26,12 +26,6 @@ services:
     #   dbpg:
     #     condition: service_healthy
 
-volumes:
-  uploads:           #Codigo del Sitio
-    driver_opts:
-      type: "none"
-      o: "bind"
-      device: "./uploads"
 
 networks:
   fin-network-db:
