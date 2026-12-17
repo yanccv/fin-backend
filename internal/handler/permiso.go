@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -10,6 +12,50 @@ import (
 	"github.com/fin-ai/api/internal/repository"
 	"github.com/go-chi/chi/v5"
 )
+
+// syncUserPermissions se llama internamente desde el alta y la edición de
+// usuarios. Un fallo no revierte la operación principal: se registra y sigue.
+func (h *Handlers) syncUserPermissions(ctx context.Context, userID int, profileIDs, removedProfileIDs []int) {
+	if err := h.svc.Permisos.SynchronizeUser(ctx, userID, profileIDs, removedProfileIDs); err != nil {
+		slog.Warn("sincronizar permisos de usuario", "userID", userID, "error", err)
+	}
+}
+
+// SyncUserPermissions recalcula musuarios a partir de los perfiles que el
+// usuario tiene asignados actualmente.
+func (h *Handlers) SyncUserPermissions(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IDUsuario int `json:"idusuario" validate:"required"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		respondError(w, http.StatusBadRequest, "formato inválido")
+		return
+	}
+	if err := validate.Struct(req); err != nil {
+		handleValidationError(w, err)
+		return
+	}
+
+	ctx := r.Context()
+	profiles, err := h.repos.Perfil.FindByUser(ctx, req.IDUsuario)
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "error al resolver perfiles")
+		return
+	}
+
+	profileIDs := make([]int, 0, len(profiles))
+	for _, profile := range profiles {
+		profileIDs = append(profileIDs, profile.ID)
+	}
+
+	if err := h.svc.Permisos.SynchronizeUser(ctx, req.IDUsuario, profileIDs, nil); err != nil {
+		slog.Warn("sincronizar permisos de usuario", "userID", req.IDUsuario, "error", err)
+		respondError(w, http.StatusInternalServerError, "error al sincronizar permisos")
+		return
+	}
+
+	respondSuccessMsg(w, "Permisos sincronizados")
+}
 
 type myPermissionsResponse struct {
 	Perfiles []model.Perfil          `json:"perfiles"`
@@ -80,7 +126,7 @@ func (h *Handlers) ListUserOverrides(w http.ResponseWriter, r *http.Request) {
 // SaveUserOverrides aplica overrides de permisos por-usuario (musuarios).
 func (h *Handlers) SaveUserOverrides(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		IDUsuario int             `json:"idusuario"`
+		IDUsuario int `json:"idusuario"`
 		Overrides []struct {
 			IDMenu   int             `json:"idmenu"`
 			Permisos json.RawMessage `json:"permisos"`

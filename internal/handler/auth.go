@@ -80,13 +80,16 @@ func (h *Handlers) RenewToken(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Nombres   string `json:"nombres" validate:"required,max=30,name"`
-		Apellidos string `json:"apellidos" validate:"required,max=30,name"`
-		Correo    string `json:"correo" validate:"required,max=80,email"`
-		Password  string `json:"password" validate:"required,min=8"`
-		DNI       string `json:"dni,omitempty" validate:"omitempty,max=20"`
-		TMovil    string `json:"tmovil,omitempty" validate:"omitempty,max=22"`
-		Captcha   string `json:"captcha"`
+		Nombres         string `json:"nombres" validate:"required,max=30,name"`
+		Apellidos       string `json:"apellidos" validate:"required,max=30,name"`
+		Correo          string `json:"correo" validate:"required,max=80,email"`
+		Password        string `json:"password" validate:"required,min=8"`
+		DNI             string `json:"dni,omitempty" validate:"omitempty,max=20"`
+		TMovil          string `json:"tmovil,omitempty" validate:"omitempty,max=22"`
+		Captcha         string `json:"captcha"`
+		PerfilesActivos []struct {
+			ID int `json:"id"`
+		} `json:"perfilesActivos,omitempty"`
 	}
 
 	if err := decodeJSON(r, &req); err != nil {
@@ -138,10 +141,29 @@ func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Asignar perfil por defecto ("Usuario") al nuevo registro.
+	// "Usuario" es un perfil por defecto: se incluye siempre al agregar, aunque
+	// el frontend no lo envíe en la lista de perfiles activos.
+	profileIDs := make([]int, 0, len(req.PerfilesActivos)+1)
+	seen := make(map[int]bool, len(req.PerfilesActivos)+1)
 	if defaultProfile, err := h.repos.Perfil.FindByName(ctx, "Usuario"); err == nil {
-		if err := h.repos.Usuarios.AssignProfiles(ctx, int(id), []int{defaultProfile.ID}); err != nil {
-			slog.Warn("asignar perfil por defecto", "userID", id, "error", err)
+		profileIDs = append(profileIDs, defaultProfile.ID)
+		seen[defaultProfile.ID] = true
+	} else {
+		slog.Warn("perfil por defecto no disponible", "error", err)
+	}
+	for _, profile := range req.PerfilesActivos {
+		if profile.ID <= 0 || seen[profile.ID] {
+			continue
+		}
+		seen[profile.ID] = true
+		profileIDs = append(profileIDs, profile.ID)
+	}
+
+	if len(profileIDs) > 0 {
+		if err := h.repos.Usuarios.AssignProfiles(ctx, int(id), profileIDs); err != nil {
+			slog.Warn("asignar perfiles al usuario", "userID", id, "error", err)
+		} else {
+			h.syncUserPermissions(ctx, int(id), profileIDs, nil)
 		}
 	}
 

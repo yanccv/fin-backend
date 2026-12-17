@@ -152,15 +152,38 @@ func (h *Handlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if len(req.PerfilesActivos) > 0 {
-		profileIDs := make([]int, len(req.PerfilesActivos))
-		for i, p := range req.PerfilesActivos {
-			profileIDs[i] = p.ID
+	// Cuando llega perfilesActivos se recalcula la asignación completa: se
+	// agregan los perfiles nuevos y se retiran los que ya no están, en la misma
+	// operación. Los permisos derivados de cada perfil se sincronizan después.
+	if req.PerfilesActivos != nil {
+		current, err := h.repos.Perfil.FindByUser(ctx, req.ID)
+		if err != nil {
+			respondError(w, http.StatusInternalServerError, "error al resolver perfiles actuales")
+			return
 		}
+
+		profileIDs := make([]int, 0, len(req.PerfilesActivos))
+		seen := make(map[int]bool, len(req.PerfilesActivos))
+		for _, profile := range req.PerfilesActivos {
+			if profile.ID <= 0 || seen[profile.ID] {
+				continue
+			}
+			seen[profile.ID] = true
+			profileIDs = append(profileIDs, profile.ID)
+		}
+
+		removed := make([]int, 0)
+		for _, profile := range current {
+			if !seen[profile.ID] {
+				removed = append(removed, profile.ID)
+			}
+		}
+
 		if err := h.repos.Usuarios.AssignProfiles(ctx, req.ID, profileIDs); err != nil {
 			respondError(w, http.StatusInternalServerError, "error al asignar perfiles")
 			return
 		}
+		h.syncUserPermissions(ctx, req.ID, profileIDs, removed)
 	}
 
 	if req.Areas != nil {
@@ -260,8 +283,8 @@ func (h *Handlers) GetProfessionalProfile(w http.ResponseWriter, r *http.Request
 		if err == nil {
 			pais, _ := h.repos.Pais.FindByID(ctx, c.IDPais)
 			ciudadObj = map[string]interface{}{
-				"pais":      pais,
-				"ciudades":  []model.Ciudad{*c},
+				"pais":     pais,
+				"ciudades": []model.Ciudad{*c},
 			}
 		}
 	}
@@ -528,12 +551,12 @@ func (h *Handlers) AddExperience(w http.ResponseWriter, r *http.Request) {
 		finPeriodo = r.FormValue("finperiodo")
 	} else {
 		var req struct {
-			IDUsuario    int    `json:"idusuario" validate:"min=1"`
-			Empresa      string `json:"empresa" validate:"required,max=255"`
-			Experiencia  string `json:"experiencia" validate:"required"`
-			Ubicacion    string `json:"ubicacion"`
-			IniPeriodo   string `json:"iniperiodo"`
-			FinPeriodo   string `json:"finperiodo"`
+			IDUsuario   int    `json:"idusuario" validate:"min=1"`
+			Empresa     string `json:"empresa" validate:"required,max=255"`
+			Experiencia string `json:"experiencia" validate:"required"`
+			Ubicacion   string `json:"ubicacion"`
+			IniPeriodo  string `json:"iniperiodo"`
+			FinPeriodo  string `json:"finperiodo"`
 		}
 		if err := decodeJSON(r, &req); err != nil {
 			respondError(w, http.StatusBadRequest, "formato inválido")
