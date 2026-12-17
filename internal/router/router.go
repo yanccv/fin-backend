@@ -25,7 +25,7 @@ func Setup(r chi.Router, h *handler.Handlers) {
 		// El rate limiter global (30 RPS en setup.go) también aplica.
 		authLimiter := middleware.NewRateLimiter(5)
 		api.With(middleware.RateLimit(authLimiter)).Post("/usuarios/login", h.Login)
-		api.With(middleware.RateLimit(authLimiter)).Post("/usuarios/add", h.RegisterUser)
+		api.With(middleware.OptionalAuth(secret)).With(middleware.RateLimit(authLimiter)).Post("/usuarios/add", h.RegisterUser)
 		api.Get("/usuarios/perfilProfesional", h.GetProfessionalProfile)
 		api.Get("/usuarios/perfilProfesional/{id}", h.GetProfessionalProfile)
 		api.Get("/usuarios/getAsesores", h.GetAsesores)

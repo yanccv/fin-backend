@@ -15,13 +15,13 @@ type contextKey string
 const UserDataKey contextKey = "user-data"
 
 type UserClaims struct {
-	ID        int                   `json:"id"`
-	DNI       string                `json:"dni"`
-	Correo    string                `json:"correo"`
-	Nombres   string                `json:"nombres"`
-	Apellidos string                `json:"apellidos"`
-	Perfiles  []model.Perfil        `json:"perfiles,omitempty"`
-	Admin     bool                  `json:"admin"`
+	ID        int                     `json:"id"`
+	DNI       string                  `json:"dni"`
+	Correo    string                  `json:"correo"`
+	Nombres   string                  `json:"nombres"`
+	Apellidos string                  `json:"apellidos"`
+	Perfiles  []model.Perfil          `json:"perfiles,omitempty"`
+	Admin     bool                    `json:"admin"`
 	Permisos  map[int]map[string]bool `json:"permisos,omitempty"`
 	jwt.RegisteredClaims
 }
@@ -78,4 +78,31 @@ func GetUserClaims(r *http.Request) *UserClaims {
 		return claims
 	}
 	return nil
+}
+
+// OptionalAuth adjunta los claims al contexto cuando la petición trae un JWT
+// válido, pero no rechaza las peticiones sin token. Permite que el alta desde
+// el panel (autenticada) no exija captcha, mientras el registro público sí.
+func OptionalAuth(secret []byte) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			header := r.Header.Get("Authorization")
+			if !strings.HasPrefix(header, "Bearer ") {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			claims := &UserClaims{}
+			token, err := jwt.ParseWithClaims(strings.TrimPrefix(header, "Bearer "), claims, func(t *jwt.Token) (interface{}, error) {
+				return secret, nil
+			}, jwt.WithLeeway(60*time.Second))
+			if err != nil || !token.Valid {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			ctx := context.WithValue(r.Context(), UserDataKey, claims)
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
 }

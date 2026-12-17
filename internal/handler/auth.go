@@ -83,9 +83,16 @@ func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 		Nombres         string `json:"nombres" validate:"required,max=30,name"`
 		Apellidos       string `json:"apellidos" validate:"required,max=30,name"`
 		Correo          string `json:"correo" validate:"required,max=80,email"`
-		Password        string `json:"password" validate:"required,min=8"`
+		Password        string `json:"password" validate:"omitempty,min=8"`
+		Clave           string `json:"clave" validate:"omitempty,min=8"`
 		DNI             string `json:"dni,omitempty" validate:"omitempty,max=20"`
 		TMovil          string `json:"tmovil,omitempty" validate:"omitempty,max=22"`
+		TFijo           string `json:"tfijo,omitempty" validate:"omitempty,max=22"`
+		Ciudad          string `json:"ciudad,omitempty" validate:"omitempty,max=45"`
+		Direccion       string `json:"direccion,omitempty" validate:"omitempty,max=60"`
+		Soy             string `json:"soy,omitempty" validate:"omitempty,max=470"`
+		IDCiudad        *int   `json:"idciudad,omitempty"`
+		IDProfesion     *int   `json:"idprofesion,omitempty"`
 		Captcha         string `json:"captcha"`
 		PerfilesActivos []struct {
 			ID int `json:"id"`
@@ -104,9 +111,22 @@ func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	if err := h.svc.Captcha.VerifyAction(ctx, req.Captcha, "register"); err != nil {
-		respondError(w, http.StatusBadRequest, "captcha inválido")
+	// El formulario del panel envía el token JWT y usa "clave"; el registro
+	// público no tiene sesión y continúa resolviendo el captcha.
+	fromPanel := middleware.GetUserClaims(r) != nil
+	password := req.Password
+	if password == "" {
+		password = req.Clave
+	}
+	if password == "" {
+		respondError(w, http.StatusBadRequest, "La clave es requerida")
 		return
+	}
+	if !fromPanel {
+		if err := h.svc.Captcha.VerifyAction(ctx, req.Captcha, "register"); err != nil {
+			respondError(w, http.StatusBadRequest, "captcha inválido")
+			return
+		}
 	}
 
 	existing, err := h.repos.Usuarios.FindByEmail(ctx, req.Correo)
@@ -119,20 +139,26 @@ func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	hash, err := h.svc.Auth.HashPassword(ctx, req.Password)
+	hash, err := h.svc.Auth.HashPassword(ctx, password)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "error al procesar registro")
 		return
 	}
 
 	user := &model.Usuario{
-		DNI:       req.DNI,
-		Nombres:   req.Nombres,
-		Apellidos: req.Apellidos,
-		Correo:    req.Correo,
-		TMovil:    req.TMovil,
-		Clave:     hash,
-		Estatus:   1,
+		DNI:         req.DNI,
+		Nombres:     req.Nombres,
+		Apellidos:   req.Apellidos,
+		Correo:      req.Correo,
+		TMovil:      req.TMovil,
+		TFijo:       req.TFijo,
+		Ciudad:      req.Ciudad,
+		Direccion:   req.Direccion,
+		Soy:         req.Soy,
+		IDCiudad:    req.IDCiudad,
+		IDProfesion: req.IDProfesion,
+		Clave:       hash,
+		Estatus:     1,
 	}
 
 	id, err := h.repos.Usuarios.Create(ctx, user)
@@ -165,6 +191,22 @@ func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 		} else {
 			h.syncUserPermissions(ctx, int(id), profileIDs, nil)
 		}
+	}
+
+	// Desde el panel no se inicia sesión como el usuario recién creado: se
+	// devuelve el registro para que el modal pueda refrescar la lista.
+	if fromPanel {
+		created, err := h.repos.Usuarios.FindByID(ctx, int(id))
+		if err != nil {
+			respondError(w, http.StatusInternalServerError, "error al leer el usuario creado")
+			return
+		}
+		respondJSON(w, http.StatusOK, APIResponse{
+			Success: true,
+			Data:    created,
+			Message: "Usuario agregado",
+		})
+		return
 	}
 
 	payload, err := h.svc.Auth.ResolvePayload(ctx, int(id))
