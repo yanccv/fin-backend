@@ -150,7 +150,7 @@ make test-integration                       # -tags=integration (testcontainers/
 make lint                                   # golangci-lint run ./...
 ```
 
-La API se compila y testea con `go build ./... && go vet ./... && go test -count=1 ./...`; el checkbox de integración requiere Docker.
+La API se compila y testea con `go build ./... && go vet ./... && go test -count=1 ./...`; la suite de integración (`-tags=integration`) requiere Docker.
 
 ## Referencias
 
