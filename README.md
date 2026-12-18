@@ -1,4 +1,4 @@
-# Backend Fin-AI
+# Backend Fin
 
 API REST del proyecto Fin/FinPlus. Expone autenticación, gestión de usuarios, perfiles y permisos, catálogos, publicidad, pagos con PayPal, sesiones/cursos (Chamilo) y carga de archivos.
 
