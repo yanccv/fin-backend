@@ -1,93 +1,162 @@
-# Backend
+# Backend Fin-AI
 
+API REST del proyecto Fin/FinPlus. Expone autenticación, gestión de usuarios, perfiles y permisos, catálogos, publicidad, pagos con PayPal, sesiones/cursos (Chamilo) y carga de archivos.
 
+## Stack
 
-## Getting started
+| Componente | Tecnología |
+|---|---|
+| Lenguaje | Go 1.26 |
+| Router | [`chi/v5`](https://github.com/go-chi/chi) (no cobra/gin) |
+| Acceso a datos | `sqlx` con SQL crudo (sin ORM) |
+| PostgreSQL | `pgx/v5/stdlib` (driver `pgx`) para la BD `fin` |
+| MySQL | `go-sql-driver/mysql` para `fondoint_chamilo` |
+| Autenticación | JWT HS256 (`golang-jwt/jwt/v5`), contraseñas con `bcrypt` |
+| Validación | `go-playground/validator/v10` |
+| Logging | `log/slog` (JSON en stdout) |
+| Migraciones | golang-migrate (`migrations/`) |
+| Tests | `testify` + `testcontainers-go` (tags `integration`) |
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## Estructura
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/fondo-interactivo-de-negocios/backend.git
-git branch -M main
-git push -uf origin main
+cmd/api/                 punto de entrada: config → repos → services → handlers → router
+internal/config/         configuración desde variables de entorno (.env)
+internal/model/          structs de dominio y DTOs
+internal/repository/     SQL por motor; ctx context.Context como primer parámetro
+internal/service/        lógica de negocio (auth, captcha, permisos, archivos, mail, PayPal)
+internal/handler/        handlers HTTP; respondJSON/respondError desde helpers.go
+internal/middleware/     Auth, OptionalAuth, CORS, rate limit, security headers, logging
+internal/router/         todas las rutas /api
+migrations/              esquema versionado de PostgreSQL (000001_init)
+deploy/                  scripts de migración/backup
 ```
 
-## Integrate with your tools
+Convenciones: `snake_case.go`, errores envueltos con `fmt.Errorf("contexto: %w", err)`, `ctx := r.Context()` en handlers, respuestas tipadas (nunca `map[string]interface{}`) y mensajes de error al cliente en español y genéricos.
 
-* [Set up project integrations](https://gitlab.com/fondo-interactivo-de-negocios/backend/-/settings/integrations)
+## Bases de datos
 
-## Collaborate with your team
+La API abre **ambas** conexiones al arrancar (`repository.NewRepositories`): si alguna no es alcanzable, el proceso no inicia.
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+| BD | Motor | Repo que la gestiona | Host interno | Host (publicado) | Uso |
+|---|---|---|---|---|---|
+| `fin` | PostgreSQL 16 | [`../postgres`](../postgres) (`fin-pg`) | `finai-pg:5432` | `localhost:54322` | Toda la aplicación, excepto cursos/sesiones |
+| `fondoint_chamilo` | MySQL 8.4 | [`../mysql`](../mysql) (`fin-mysql`) | `finai-mysql:3306` | `localhost:3307` | LMS de terceros, solo `session_repo.go` y `course_repo.go` |
 
-## Test and Deploy
+Ambas comparten la red externa `fin-network-db`; la API se une a `fin-network-db` y `fin-network-code`. **Usar siempre los hosts internos** (`finai-pg:5432`, `finai-mysql:3306`), nunca los puertos publicados.
 
-Use the built-in continuous integration in GitLab.
+Dialecto por motor:
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+| | PostgreSQL (`fin`) | MySQL (`chamilo`) |
+|---|---|---|
+| Placeholders | `$1, $2, …` | `?` |
+| Identificadores | `"col"` | `` `col` `` |
+| Identity | `INSERT … RETURNING id` | `LastInsertId()` |
+| Upsert | `ON CONFLICT … DO UPDATE` | `ON DUPLICATE KEY UPDATE` |
+| Fechas | `TIMESTAMPTZ` en UTC | `DATETIME` |
 
-***
+Los cambios de esquema de `fin` van en **migraciones nuevas** (`migrations/NNNNN_*.up.sql` / `.down.sql`); nunca se edita `000001_init`. El esquema local de `fondoint_chamilo` arranca vacío: los endpoints de cursos/sesiones devuelven 500 hasta importar el esquema real de Chamilo.
 
-# Editing this README
+## Configuración
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+Copiar `.env.example` a `.env` y ajustar. Variables principales:
 
-## Suggestions for a good README
+- Servidor: `PORT`, `LOG_LEVEL`, `BASE_URL`, `RATE_LIMIT_RPS`, `FILE_UPLOAD_PATH`.
+- PostgreSQL: `DB_FIN_HOST`, `DB_FIN_PORT`, `DB_FIN_USER`, `DB_FIN_PASSWORD`, `DB_FIN_NAME`.
+- MySQL: `DB_CHAMILO_HOST`, `DB_CHAMILO_PORT`, `DB_CHAMILO_USER`, `DB_CHAMILO_PASSWORD`, `DB_CHAMILO_NAME`.
+- Seguridad: `JWT_SECRET` (si se omite se genera uno aleatorio en memoria; los tokens dejarían de ser válidos al reiniciar).
+- Captcha: `CAPTCHA_SECRET`, `CAPTCHA_PROJECT_ID`, `CAPTCHA_API_KEY`, `CAPTCHA_SITE_KEY`, `CAPTCHA_MIN_SCORE`.
+- PayPal: `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET`, `PAYPAL_MODE`.
+- Correo: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`.
+- Docker: `DB_UID`, `DB_GID` (usuario del contenedor) y `MYQL_PASSWORD` (compose de despliegue; el typo es real).
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+## Arranque local
 
-## Name
-Choose a self-explaining name for your project.
+Script único desde la raíz del workspace (no versionado, precede a los repos):
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+```bash
+cd /srv/http/gits/fin
+./start.sh start dev      # o: ./start.sh dev
+./start.sh restart dev
+./start.sh stop           # no borra volúmenes
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+Orden: PostgreSQL → MySQL → API → frontend. En `dev` el frontend es `ng serve` en `:4200`; en `prod` es SSR + nginx en `:80`.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+Scripts por repositorio (equivalentes):
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+```bash
+cd postgres && ./start.sh prod     # finai-pg
+cd mysql    && ./start.sh prod     # finai-mysql
+cd backend  && ./start.sh prod     # usa .env + docker-compose.yml
+cd backend  && ./start.sh dev      # usa .env.example + docker-compose.local.yml
+```
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+`docker-compose.local.yml` levanta **solo la API** y es la variante verificada en local: monta `./uploads:/app/uploads`, usa el `env_file` indicado por `start.sh`, fija `DB_UID:DB_GID` y sobrescribe el healthcheck con `/api/health` (el `Dockerfile` comprueba `/`, que devuelve 404). `docker-compose.yml` es el layout de despliegue y requiere rutas del host (`/var/www/html/uploads`, `/var/lib/pgsql`, `/var/lib/mysql`), por lo que no levanta tal cual en este entorno.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+Verificación:
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```bash
+curl http://localhost:8080/api/health
+# {"status":"ok","version":"1.0.0"}
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+## API
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+Todo bajo `/api`. Rutas públicas: `/health`, `/usuarios/login`, `/usuarios/add`, `/usuarios/perfilProfesional[/{id}]`, catálogos (`/pais`, `/ciudades`, `/perfiles`, `/profesiones`, `/aasesoria`, `/pages`, `/course`, `/session`, `/publicity-*`), `/contact`, `/suscripciones`, `/agendas` y `/api/files/*` (archivos servidos desde `FILE_UPLOAD_PATH`). El resto está tras `middleware.Auth` (Bearer JWT).
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+Algunas rutas exigen además un permiso de menú vía `RequirePermission(idMenu, acción)`:
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+- `23` → listado/búsqueda/borrado de usuarios (`visibility`, `delete`).
+- `17` → altas/edición/reordenación de menús (`add`, `edit`).
+- `18` → perfiles y permisos (`add`, `edit`, `visibility`, `delete`).
 
-## License
-For open source projects, say how it is licensed.
+`Auth` renueva silenciosamente el JWT cuando queda menos de la mitad de su vida útil y devuelve el nuevo token en la cabecera `X-Renewed-Token`.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+### Alta de usuarios: panel vs. registro público
+
+`POST /api/usuarios/add` usa `OptionalAuth`: adjunta los claims si hay un Bearer válido, pero **no rechaza** peticiones anónimas.
+
+- **Panel (con JWT válido):** no pide captcha. Acepta `clave` como alias de `password`, guarda además `tfijo`, `ciudad`, `direccion`, `soy`, `idciudad` e `idprofesion`, y la respuesta devuelve el usuario creado en `data` para cerrar el modal con la fila nueva.
+- **Registro público (sin sesión):** sigue exigiendo captcha; sin token válido responde `400 {"success":false,"message":"captcha inválido"}`.
+
+En ambos casos se incluye siempre el perfil por defecto `"Usuario"` (ID `9` en la BD actual), aunque el formulario no lo envíe. Si el frontend omite `perfilesActivos`, el backend lo añade antes de asignar perfiles.
+
+### RBAC y sincronización de permisos
+
+Modelo:
+
+- `uperfiles`: definición de permisos por **perfil + menú** (`permisos` es JSON con `add`/`edit`/`delete`/`visibility`).
+- `musuarios`: permisos efectivos por **usuario + menú**; es lo que consume `/api/permisos/me`.
+
+`PermisosService.SynchronizeUser(ctx, userID, profileIDs, removedProfileIDs)` recalcula `musuarios`:
+
+1. Los menús de todos los perfiles activos se combinan con **OR** por acción (si cualquier perfil da `true`, queda `true`).
+2. Los menús que venían solo de perfiles eliminados se borran, salvo que otro perfil activo los otorgue.
+3. Las filas asignadas **manualmente** (overrides) se conservan intactas; al recombinar se mantienen claves propias como `verified`.
+4. Se llama internamente desde `RegisterUser` (alta) y `UpdateUser` (edición), calculando los perfiles eliminados como `anteriores − nuevos`.
+
+También existe `POST /api/permisos/sincronizar-usuario` con `{"idusuario": N}`, protegido por `RequirePermission(18, "edit")`, para recalcular un usuario ya creado. Endpoints auxiliares: `GET /permisos/me`, `GET /permisos/overrides/{idUsuario}`, `POST /permisos/overrides`, `DELETE /permisos/overrides/{idUsuario}/{idMenu}` y `GET /menu/listByUser/{idUsuario}`.
+
+Tras cambiar perfiles o permisos, el frontend necesita solo **recargar la página**: `RbacService` guarda el contexto en `localStorage` con la clave `rbac` ligada al token y lo reutiliza durante la sesión.
+
+## Verificación
+
+```bash
+make build                                  # go build ./...
+make vet                                    # go vet ./...
+make test                                   # go test ./... -count=1 -race -timeout 60s
+make test-integration                       # -tags=integration (testcontainers/Docker)
+make lint                                   # golangci-lint run ./...
+```
+
+La API se compila y testea con `go build ./... && go vet ./... && go test -count=1 ./...`; el checkbox de integración requiere Docker.
+
+## Referencias
+
+- [`PLAN_MIGRACION_POSTGRESQL.md`](PLAN_MIGRACION_POSTGRESQL.md) — decisión y fases de la migración MySQL → PostgreSQL.
+- [`PLAN_MEJORAS_4_8.md`](PLAN_MEJORAS_4_8.md) — roadmap pendiente.
+- [`migrations/000001_init.up.sql`](migrations/000001_init.up.sql) — esquema base de `fin`.
+- [`deploy/migrate-mysql-to-pg.py`](deploy/migrate-mysql-to-pg.py) — migrador idempotente de datos.
+- [`deploy/backup-pg.sh`](deploy/backup-pg.sh) — backup diario `pg_dump -Fc`.
+- [`.env.example`](.env.example) — plantilla de variables de entorno.
