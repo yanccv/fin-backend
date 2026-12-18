@@ -1,0 +1,43 @@
+# Variante local: PostgreSQL y MySQL corren en sus propios compose
+# (../postgres = repo fin-pg, ../mysql = repo fin-mysql).
+# Este compose solo levanta la API, unida a las redes externas
+# `fin-network-db` (PostgreSQL `finai-pg:5432` y MySQL `finai-mysql:3306`)
+# y `fin-network-code`.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: finai-api
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file:
+      # start.sh exporta ENV_FILE: `.env` (prod) o `.env.example` (dev).
+      - ${ENV_FILE:-.env}
+    user: "${DB_UID:?Define DB_UID en .env}:${DB_GID:?Define DB_GID en .env}"    
+    volumes:
+      - uploads:/var/www/files
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/health || exit 1"]
+      interval: 30s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+    networks:
+      - fin-network-db
+      - fin-network-code
+
+volumes:
+  uploads:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /srv/http/gits/fin/backend/uploads
+
+networks:
+  fin-network-db:
+    external: true
+  fin-network-code:
+    external: true

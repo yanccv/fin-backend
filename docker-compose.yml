@@ -1,0 +1,35 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: finai-api
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    user: "${DB_UID:?Define DB_UID en .env}:${DB_GID:?Define DB_GID en .env}"    
+    volumes:
+      - ./uploads:/app/uploads   # FILE_UPLOAD_PATH default del config; persiste entre recreaciones
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/health || exit 1"]
+      interval: 30s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+    networks:
+      - fin-network-db
+      - fin-network-code
+    # depends_on:
+    #   db:
+    #     condition: service_healthy
+    #   dbpg:
+    #     condition: service_healthy
+
+
+networks:
+  fin-network-db:
+    external: true
+  fin-network-code:
+    external: true
